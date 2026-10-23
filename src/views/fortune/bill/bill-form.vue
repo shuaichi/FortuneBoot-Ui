@@ -388,6 +388,36 @@
             </el-select>
           </el-form-item>
         </re-col>
+        <!-- 关联归物：仅支出/收入账单可关联，自动叠加累计成本 -->
+        <re-col v-if="showLinkedGoodsKeeper" :value="12">
+          <el-form-item prop="goodsKeeperId" label="关联归物">
+            <el-select
+              v-model="formData.goodsKeeperId"
+              filterable
+              placeholder="请选择关联归物（选填）"
+              clearable
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in goodsKeeperOptions"
+                :key="item.goodsKeeperId"
+                :label="item.goodsName"
+                :value="item.goodsKeeperId"
+              >
+                <span class="flex items-center">
+                  <IconifyIconOnline icon="ep:goods" class="mr-1 shrink-0" />
+                  <span>{{ item.goodsName }}</span>
+                  <span
+                    v-if="item.accumulatedCost != null"
+                    class="ml-auto pl-2 text-xs text-gray-400"
+                  >
+                    成本 ¥{{ item.accumulatedCost }}
+                  </span>
+                </span>
+              </el-option>
+            </el-select>
+          </el-form-item>
+        </re-col>
         <!-- 加入成员的选择 -->
         <re-col v-if="showTagsAndMembers" :value="12">
           <el-form-item prop="memberIdList" label="成员">
@@ -574,6 +604,10 @@ import { CategoryVo, getEnableCategoryList } from "@/api/fortune/category";
 import { getEnablePayeeList, PayeeVo } from "@/api/fortune/payee";
 import { getEnableTagList, TagVo } from "@/api/fortune/tag";
 import { getEnableMemberList, MemberVo } from "@/api/fortune/member";
+import {
+  getGoodsKeeperOptions,
+  GoodsKeeperOptionVo
+} from "@/api/fortune/goods-keeper";
 import { Plus as PlusIcon } from "@element-plus/icons-vue";
 import { getFileByBillId } from "@/api/fortune/file";
 import dayjs from "dayjs";
@@ -655,6 +689,8 @@ interface BillFormData {
   payeeId?: OrderIdLike | null;
   billType?: number;
   toAccountId?: OrderIdLike | null;
+  /** 关联归物ID（仅支出/收入账单可关联） */
+  goodsKeeperId?: OrderIdLike | null;
   confirm: boolean;
   include: boolean;
   categoryAmountPair?: BillFormCategoryPair[];
@@ -764,6 +800,7 @@ const categoryOptions = ref<Array<CategoryVo>>([]);
 const payeeOptions = ref<Array<PayeeVo>>();
 const tagOptions = ref<Array<TagVo>>();
 const memberOptions = ref<Array<MemberVo>>();
+const goodsKeeperOptions = ref<Array<GoodsKeeperOptionVo>>([]);
 const fileList = ref([]);
 const financeOrderOptions = ref<Array<OrderOptionVo>>([]);
 const orderOptionsReady = ref(false);
@@ -824,6 +861,10 @@ const showTagsAndMembers = computed(
 );
 const showPayeeField = computed(
   () => !showMinimalAmountField.value && formData.billType !== 3
+);
+// 关联归物：仅支出(1)/收入(2) 账单可关联，自动叠加其累计成本
+const showLinkedGoodsKeeper = computed(
+  () => formData.billType === 1 || formData.billType === 2
 );
 const showConfirmControls = computed(
   () => !showMinimalAmountField.value && !isWriteOff.value
@@ -908,6 +949,16 @@ async function initAccountOptions() {
   }
 }
 
+/** 加载当前账本下的归物下拉选项（新增账单-关联归物用） */
+async function loadGoodsKeeperOptions() {
+  try {
+    const res = await getGoodsKeeperOptions(Number(props.bookId));
+    goodsKeeperOptions.value = res.data ?? [];
+  } catch {
+    goodsKeeperOptions.value = [];
+  }
+}
+
 function warnLockedContext() {
   message("单据上下文已锁定，不能切换账本、类型或单据", { type: "warning" });
 }
@@ -940,6 +991,7 @@ async function refreshEntryForBookOrType() {
   formData.memberIdList = [];
   formData.amount = null;
   formData.toAccountId = null;
+  formData.goodsKeeperId = null;
   formData.extras = [];
   categoryOptions.value = [];
   payeeOptions.value = [];
@@ -971,7 +1023,8 @@ async function refreshEntryForBookOrType() {
   await Promise.all([
     initAccountOptions(),
     handleCategoryPayeeTagRefresh(),
-    refreshOrderOptions()
+    refreshOrderOptions(),
+    loadGoodsKeeperOptions()
   ]);
 }
 
@@ -1069,6 +1122,7 @@ function resetEntryForm() {
     payeeId: null,
     billType: 1,
     toAccountId: null,
+    goodsKeeperId: null,
     confirm: true,
     include: true,
     categoryAmountPair: [{ categoryId: null, amount: null }],
@@ -1196,6 +1250,10 @@ async function handleOpened() {
     orderOptionsReady.value = true;
     await Promise.all([initAccountOptions(), handleCategoryPayeeTagRefresh()]);
   }
+
+  // 关联归物：编辑时回填已关联的归物，并加载选项
+  formData.goodsKeeperId = (props.row as any)?.goodsKeeperId ?? null;
+  await loadGoodsKeeperOptions();
 }
 
 function handleFile2Blob(file: any) {
@@ -1528,6 +1586,11 @@ async function handleConfirm() {
       formData.toAccountId = null;
     } else {
       formData.categoryAmountPair = [];
+    }
+
+    // 非支出/收入账单不关联归物
+    if (!showLinkedGoodsKeeper.value) {
+      formData.goodsKeeperId = null;
     }
 
     // 清理孤儿附加项 + 标准化字段（不可变：构建新数组用于提交）

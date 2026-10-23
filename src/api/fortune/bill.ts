@@ -37,6 +37,8 @@ export interface AddBillCommand {
   payeeId?: number;
   billType?: number;
   toAccountId?: number;
+  /** 关联归物ID（仅支出/收入账单可关联，自动叠加其累计成本） */
+  goodsKeeperId?: number | null;
   confirm: boolean;
   include: boolean;
   categoryAmountPair?: Array<CategoryAmountPairVo>;
