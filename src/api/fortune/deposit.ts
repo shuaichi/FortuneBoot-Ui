@@ -72,6 +72,34 @@ export interface AddDepositCommand {
   remark?: string;
 }
 
+/** 派息计划预览入参（与建单计息部分一致，无 requestId/银行卡/名称） */
+export interface PreviewScheduleCommand {
+  bookId: number;
+  principal: number;
+  annualRate: number;
+  startDate: string;
+  termMonths: number;
+  interestType: number;
+  payFrequency?: number;
+  payDay?: number;
+}
+
+export interface SchedulePreviewInstallment {
+  seq: number;
+  periodStart: string;
+  dueDate: string;
+  days: number;
+  interestAmount: number;
+  principalAmount: number;
+}
+
+export interface SchedulePreviewVo {
+  maturityDate: string;
+  installmentCount: number;
+  totalInterest: number;
+  installments: SchedulePreviewInstallment[];
+}
+
 export interface DepositQuery {
   bookId: number;
   status?: number;
@@ -191,6 +219,10 @@ export const getDepositPage = (query: DepositQuery) =>
 /** detail 是两段路径：bookId + depositId，后端会校验归属，缺 bookId 会 33001。 */
 export const getDepositDetail = (bookId: number, depositId: number) =>
   http.request("get", `${BASE}/${bookId}/${depositId}`);
+
+/** 派息计划预览：只读不落库，数字与保存后详情逐字段一致 */
+export const previewSchedule = (command: PreviewScheduleCommand) =>
+  http.request("post", `${BASE}/previewSchedule`, { data: command });
 
 export const confirmInstallment = (command: ConfirmInstallmentCommand) =>
   http.request("post", `${BASE}/confirmInstallment`, { data: command });

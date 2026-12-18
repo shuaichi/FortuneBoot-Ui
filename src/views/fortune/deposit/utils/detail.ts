@@ -1,4 +1,10 @@
-import { DEPOSIT_STATUS, INSTALLMENT_STATUS } from "@/api/fortune/deposit";
+import {
+  DEPOSIT_STATUS,
+  INSTALLMENT_STATUS,
+  INTEREST_TYPE,
+  PAY_FREQUENCY,
+  PAY_FREQUENCY_LABELS
+} from "@/api/fortune/deposit";
 
 /** 持有进度（%）：held/(held+remaining)，四舍五入 */
 export function progressPercent(held: number, remaining: number): number {
@@ -25,4 +31,23 @@ export function canCancelDeposit(
   return (
     status === DEPOSIT_STATUS.ACTIVE && confirmedCount === 0 && extraCount === 0
   );
+}
+
+/** 付息方式文案：按频率给量词，避免按季/按年显示成「每月」 */
+export function interestDesc(
+  interestType: number,
+  payFrequency?: number,
+  payDay?: number
+): string {
+  if (interestType === INTEREST_TYPE.MATURITY) return "到期一次还本付息";
+  const quantifier =
+    payFrequency === PAY_FREQUENCY.MONTHLY
+      ? "每月"
+      : payFrequency === PAY_FREQUENCY.QUARTERLY
+        ? "每季"
+        : payFrequency === PAY_FREQUENCY.YEARLY
+          ? "每年"
+          : "每期";
+  const freq = payFrequency ? (PAY_FREQUENCY_LABELS[payFrequency] ?? "") : "";
+  return `按期付息 · ${freq} · ${quantifier} ${payDay ?? "-"} 号`;
 }

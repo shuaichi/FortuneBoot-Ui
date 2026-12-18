@@ -1,11 +1,5 @@
 <template>
-  <el-dialog
-    v-model="visible"
-    title="提前支取"
-    width="520"
-    destroy-on-close
-    @open="onOpen"
-  >
+  <el-dialog v-model="visible" title="提前支取" width="520" destroy-on-close>
     <div v-loading="loading">
       <el-alert
         type="warning"
@@ -77,10 +71,16 @@ const recoverLocal = ref(true);
 
 watch(recover, v => (recoverLocal.value = v));
 
-function onOpen() {
-  recoverLocal.value = true;
-  void loadPreview();
-}
+// v-if 挂载即打开时 el-dialog 不 emit open；用 visible 的 immediate watch 触发试算
+watch(
+  visible,
+  open => {
+    if (!open) return;
+    recoverLocal.value = recover.value = true;
+    void loadPreview();
+  },
+  { immediate: true }
+);
 
 function onRecoverChange(value: boolean) {
   void setRecover(value);

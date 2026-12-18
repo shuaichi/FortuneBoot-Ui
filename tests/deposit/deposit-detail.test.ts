@@ -7,9 +7,15 @@ vi.mock("@/utils/http", () => ({
 import {
   canCancelDeposit,
   canConfirmInstallment,
+  interestDesc,
   progressPercent
 } from "@/views/fortune/deposit/utils/detail";
-import { DEPOSIT_STATUS, INSTALLMENT_STATUS } from "@/api/fortune/deposit";
+import {
+  DEPOSIT_STATUS,
+  INSTALLMENT_STATUS,
+  INTEREST_TYPE,
+  PAY_FREQUENCY
+} from "@/api/fortune/deposit";
 
 const today = "2026-12-18";
 
@@ -42,5 +48,20 @@ describe("存单详情纯逻辑", () => {
     expect(canCancelDeposit(DEPOSIT_STATUS.ACTIVE, 1, 0)).toBe(false);
     expect(canCancelDeposit(DEPOSIT_STATUS.ACTIVE, 0, 1)).toBe(false);
     expect(canCancelDeposit(DEPOSIT_STATUS.MATURED, 0, 0)).toBe(false);
+  });
+
+  it("付息方式按频率给量词，按季不写死「每月」（P1-2）", () => {
+    expect(
+      interestDesc(INTEREST_TYPE.PERIODIC, PAY_FREQUENCY.MONTHLY, 10)
+    ).toContain("每月 10 号");
+    expect(
+      interestDesc(INTEREST_TYPE.PERIODIC, PAY_FREQUENCY.QUARTERLY, 10)
+    ).toContain("每季 10 号");
+    expect(
+      interestDesc(INTEREST_TYPE.PERIODIC, PAY_FREQUENCY.YEARLY, 10)
+    ).toContain("每年 10 号");
+    expect(interestDesc(INTEREST_TYPE.MATURITY, undefined, undefined)).toBe(
+      "到期一次还本付息"
+    );
   });
 });

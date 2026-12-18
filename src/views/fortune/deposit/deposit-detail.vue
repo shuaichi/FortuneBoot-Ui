@@ -213,8 +213,7 @@ import {
   exportDepositHuman,
   exportDepositMachine,
   getDepositDetail,
-  INTEREST_TYPE,
-  PAY_FREQUENCY_LABELS,
+  INSTALLMENT_STATUS,
   voidDeposit,
   type DepositDetailVo,
   type InstallmentVo
@@ -223,6 +222,7 @@ import { formatMoney, statusTagType } from "@/views/fortune/deposit/utils/hook";
 import {
   canCancelDeposit,
   canConfirmInstallment,
+  interestDesc as buildInterestDesc,
   progressPercent
 } from "@/views/fortune/deposit/utils/detail";
 import EarlyWithdraw from "@/views/fortune/deposit/deposit-early-withdraw.vue";
@@ -247,9 +247,7 @@ const today = dayjs().format("YYYY-MM-DD");
 const interestDesc = computed(() => {
   const d = detail.value;
   if (!d) return "";
-  if (d.interestType === INTEREST_TYPE.MATURITY) return "到期一次还本付息";
-  const freq = PAY_FREQUENCY_LABELS[d.payFrequency ?? 0] ?? "";
-  return `按期付息 · ${freq} · 每月 ${d.payDay} 号`;
+  return buildInterestDesc(d.interestType, d.payFrequency, d.payDay);
 });
 
 const accountName = computed(() => detail.value?.depositName ?? "");
@@ -258,7 +256,7 @@ const canCancel = computed(() => {
   const d = detail.value;
   if (!d) return false;
   const confirmed = d.installments.filter(
-    i => i.status === 2 /* CONFIRMED */
+    i => i.status === INSTALLMENT_STATUS.CONFIRMED
   ).length;
   return canCancelDeposit(d.status, confirmed, d.extras.length);
 });

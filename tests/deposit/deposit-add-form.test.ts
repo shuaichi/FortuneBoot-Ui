@@ -33,6 +33,15 @@ describe("建单表单校验（纯函数）", () => {
     expect(validateAddForm({ ...validForm(), principal: 1.005 })).toContain(
       "本金"
     );
+    expect(validateAddForm({ ...validForm(), principal: 1.234 })).toContain(
+      "本金"
+    );
+  });
+
+  it("本金：合法两位小数不被浮点误差误拒（P1-1）", () => {
+    expect(validateAddForm({ ...validForm(), principal: 19.99 })).toBeNull();
+    expect(validateAddForm({ ...validForm(), principal: 0.07 })).toBeNull();
+    expect(validateAddForm({ ...validForm(), principal: 19999.99 })).toBeNull();
   });
 
   it("利率：0 / >100 拒绝", () => {

@@ -118,6 +118,41 @@
         />
       </el-form-item>
     </el-form>
+
+    <!-- 派息计划预览：数字一律来自后端 previewSchedule，与保存后详情逐字段一致 -->
+    <div v-if="schedule.preview" class="schedule-preview">
+      <div class="preview-title">
+        派息计划预览：共 {{ schedule.preview.installmentCount }} 期，合计利息
+        ¥{{ formatMoney(schedule.preview.totalInterest) }}，到期日
+        {{ schedule.preview.maturityDate }}
+      </div>
+      <el-table
+        :data="schedule.preview.installments"
+        border
+        size="small"
+        max-height="220"
+      >
+        <el-table-column prop="seq" label="期次" width="60" />
+        <el-table-column label="计息区间" min-width="170">
+          <template #default="{ row }"
+            >{{ row.periodStart }} ~ {{ row.dueDate }}</template
+          >
+        </el-table-column>
+        <el-table-column prop="days" label="天数" width="65" />
+        <el-table-column label="利息" width="100">
+          <template #default="{ row }"
+            >¥{{ formatMoney(row.interestAmount) }}</template
+          >
+        </el-table-column>
+        <el-table-column label="本金" width="110">
+          <template #default="{ row }"
+            >¥{{ formatMoney(row.principalAmount) }}</template
+          >
+        </el-table-column>
+      </el-table>
+    </div>
+    <div v-else class="preview-hint">填完必填项后显示派息计划</div>
+
     <template #footer>
       <el-button @click="visible = false">取消</el-button>
       <el-button type="primary" :loading="loading" @click="submit"
@@ -140,9 +175,10 @@ import {
   PAY_FREQUENCY_LABELS,
   type DepositDetailVo
 } from "@/api/fortune/deposit";
-import { ACCOUNT_TYPE, getAccountTypeLabel } from "@/utils/accountTypes";
+import { ACCOUNT_TYPE } from "@/utils/accountTypes";
 import { formatMoney } from "@/views/fortune/deposit/utils/hook";
 import { validateAddForm } from "@/views/fortune/deposit/utils/form";
+import { useSchedulePreview } from "@/views/fortune/deposit/utils/schedule-preview";
 
 defineOptions({ name: "DepositAdd" });
 
@@ -168,6 +204,42 @@ const form = reactive({
   remark: ""
 });
 
+const schedule = useSchedulePreview();
+
+/** 表单变化时按后端口径触发派息预览（校验通过才请求，前端零公式） */
+watch(
+  () => [
+    form.bankAccountId,
+    form.principal,
+    form.annualRate,
+    form.startDate,
+    form.termMonths,
+    form.interestType,
+    form.payFrequency,
+    form.payDay
+  ],
+  () => {
+    const valid = validateAddForm(form) === null && !!form.bankAccountId;
+    schedule.update(
+      {
+        bookId: props.bookId,
+        principal: form.principal ?? 0,
+        annualRate: form.annualRate ?? 0,
+        startDate: form.startDate,
+        termMonths: form.termMonths ?? 0,
+        interestType: form.interestType,
+        payFrequency:
+          form.interestType === INTEREST_TYPE.PERIODIC
+            ? form.payFrequency
+            : undefined,
+        payDay:
+          form.interestType === INTEREST_TYPE.PERIODIC ? form.payDay : undefined
+      },
+      valid
+    );
+  }
+);
+
 const payFrequencyOptions = computed(() =>
   Object.entries(PAY_FREQUENCY_LABELS).map(([value, label]) => ({
     value: Number(value),
@@ -191,21 +263,27 @@ function newRequestId() {
   return `deposit-${Date.now()}-${Math.random()}`;
 }
 
-watch(visible, async open => {
-  if (!open) return;
-  requestId = newRequestId();
-  form.startDate = dayjs().format("YYYY-MM-DD");
-  try {
-    const groupRes = await getDefaultGroupId();
-    const res = await getEnableAccountList(groupRes.data);
-    // 可转出且非固定存款（存单账户不能作为本金来源）
-    bankOptions.value = (res.data ?? []).filter(
-      (a: any) => a.canTransferOut && a.accountType !== ACCOUNT_TYPE.DEPOSIT
-    );
-  } catch {
-    message("加载银行卡失败", { type: "error" });
-  }
-});
+watch(
+  visible,
+  async open => {
+    if (!open) return;
+    requestId = newRequestId();
+    form.startDate = dayjs().format("YYYY-MM-DD");
+    try {
+      const groupRes = await getDefaultGroupId();
+      const res = await getEnableAccountList(groupRes.data);
+      // 可转出且非固定存款（存单账户不能作为本金来源）
+      bankOptions.value = (res.data ?? []).filter(
+        (a: any) => a.canTransferOut && a.accountType !== ACCOUNT_TYPE.DEPOSIT
+      );
+    } catch {
+      message("加载银行卡失败", { type: "error" });
+    }
+    // v-if 挂载时 visible 可能已经是 true（点新建才渲染组件），watch 默认不回调首次值；
+    // 必须 immediate 才能在「挂载即打开」路径加载银行卡。
+  },
+  { immediate: true }
+);
 
 async function submit() {
   const err = validateAddForm(form);
@@ -243,6 +321,4 @@ async function submit() {
     loading.value = false;
   }
 }
-
-void getAccountTypeLabel;
 </script>

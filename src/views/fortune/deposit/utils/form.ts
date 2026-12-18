@@ -16,7 +16,7 @@ export interface DepositFormValues {
 export function validateAddForm(v: DepositFormValues): string | null {
   if (!v.bankAccountId) return "请选择银行卡";
   if (v.principal == null || v.principal <= 0) return "本金必须大于 0";
-  if (Math.round(v.principal * 100) !== v.principal * 100)
+  if (Number(v.principal.toFixed(2)) !== v.principal)
     return "本金最多 2 位小数";
   if (v.annualRate == null || v.annualRate <= 0 || v.annualRate > 100)
     return "年利率必须在 (0, 100] 之间";
