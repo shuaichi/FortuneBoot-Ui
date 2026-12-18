@@ -9,6 +9,7 @@ import {
   canConfirmInstallment,
   formatDateTime,
   interestDesc,
+  pickBillForEditor,
   progressPercent
 } from "@/views/fortune/deposit/utils/detail";
 import {
@@ -85,5 +86,34 @@ describe("存单详情纯逻辑", () => {
     expect(formatDateTime("2026-12-18T15:30:12")).toBe("2026-12-18 15:30:12");
     expect(formatDateTime("2026-12-18 15:30:12")).toBe("2026-12-18 15:30:12");
     expect(formatDateTime(null)).toBe("-");
+  });
+
+  it("P1-1：账单编辑弹窗取完整 bill，不猜字段/不覆盖标题", () => {
+    const bill = {
+      billId: 4,
+      bookId: 1,
+      title: "存单利息-薛的6月期9%存单-第1期",
+      billType: 2,
+      accountId: 1,
+      accountName: "测试银行卡",
+      amount: 1425.21,
+      confirm: true,
+      include: true,
+      categoryAmountPair: [
+        { categoryId: 13, categoryName: "理财收益", amount: 1425.21 }
+      ]
+    };
+    const picked = pickBillForEditor({
+      status: 2,
+      interestBillId: 4,
+      bill,
+      principalAmount: 0
+    });
+    expect(picked).toBe(bill); // 原样传，不重新拼装
+    expect(picked.accountId).toBe(1);
+    expect(picked.billType).toBe(2); // 利息单=收入
+    expect(picked.title).toBe("存单利息-薛的6月期9%存单-第1期");
+    expect(picked.categoryAmountPair).toHaveLength(1);
+    expect(pickBillForEditor({ status: 1 })).toBeNull(); // 未确认期次无 bill
   });
 });

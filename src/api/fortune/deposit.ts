@@ -1,4 +1,5 @@
 import { http } from "@/utils/http";
+import type { BillVo } from "@/api/fortune/bill";
 
 /** 确认到账开放窗口：付息日前 N 天起可确认（与后端 DepositConstants 一致） */
 export const CONFIRM_WINDOW_DAYS = 7;
@@ -146,6 +147,8 @@ export interface InstallmentVo {
   tradeTime?: string;
   remark?: string;
   fileNames?: string[];
+  /** 派生流水完整账单（供账单编辑弹窗直接回显） */
+  bill?: BillVo | null;
 }
 
 export interface ExtraVo {
@@ -157,6 +160,8 @@ export interface ExtraVo {
   accountName?: string;
   remark?: string;
   fileNames?: string[];
+  /** 派生流水完整账单（供账单编辑弹窗直接回显） */
+  bill?: BillVo | null;
 }
 
 export interface DepositListVo {
@@ -185,6 +190,8 @@ export interface DepositDetailVo extends DepositListVo {
   payDay?: number;
   nextInterestAmount?: number | null;
   maturityPrincipal: number;
+  /** 存单备注（编辑回显） */
+  remark?: string;
   heldDays: number;
   remainingDays: number;
   installments: InstallmentVo[];

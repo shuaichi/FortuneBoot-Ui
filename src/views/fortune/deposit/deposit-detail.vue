@@ -104,11 +104,13 @@
           <el-table-column label="计划利息" width="100">
             <template #default="{ row }">
               <el-button
+                v-if="row.bill"
                 link
                 type="primary"
-                @click="openBillEditor(row.interestBillId, row)"
+                @click="openBillEditor(row)"
                 >¥{{ formatMoney(row.interestAmount) }}</el-button
               >
+              <span v-else>¥{{ formatMoney(row.interestAmount) }}</span>
             </template>
           </el-table-column>
           <el-table-column label="实际金额" width="100">
@@ -117,7 +119,7 @@
                 v-if="row.actualAmount != null"
                 link
                 type="primary"
-                @click="openBillEditor(row.interestBillId, row)"
+                @click="openBillEditor(row)"
                 >¥{{ formatMoney(row.actualAmount) }}</el-button
               >
               <span v-else>-</span>
@@ -158,7 +160,7 @@
                 v-if="row.interestBillId"
                 link
                 type="primary"
-                @click="openBillEditor(row.interestBillId, row)"
+                @click="openBillEditor(row)"
                 >修改</el-button
               >
             </template>
@@ -175,10 +177,7 @@
         <el-table :data="detail.extras" border size="small" class="mb-4">
           <el-table-column label="到账金额" width="120">
             <template #default="{ row }">
-              <el-button
-                link
-                type="primary"
-                @click="openBillEditor(row.billId, row)"
+              <el-button link type="primary" @click="openBillEditor(row)"
                 >¥{{ formatMoney(row.amount) }}</el-button
               >
             </template>
@@ -201,10 +200,7 @@
           </el-table-column>
           <el-table-column label="操作" width="80">
             <template #default="{ row }">
-              <el-button
-                link
-                type="primary"
-                @click="openBillEditor(row.billId, row)"
+              <el-button link type="primary" @click="openBillEditor(row)"
                 >修改</el-button
               >
             </template>
@@ -213,7 +209,11 @@
 
         <!-- 底部操作 -->
         <div class="flex gap-2">
-          <el-button type="primary" plain @click="openEditDeposit"
+          <el-button
+            v-if="detail.status === DEPOSIT_STATUS.ACTIVE"
+            type="primary"
+            plain
+            @click="openEditDeposit"
             >编辑存单</el-button
           >
           <el-button
@@ -371,6 +371,7 @@ import {
   canConfirmInstallment,
   formatDateTime,
   interestDesc as buildInterestDesc,
+  pickBillForEditor,
   progressPercent
 } from "@/views/fortune/deposit/utils/detail";
 import EarlyWithdraw from "@/views/fortune/deposit/deposit-early-withdraw.vue";
@@ -455,22 +456,14 @@ function openEditDeposit() {
 }
 
 /** G-1/G-2：点金额或【修改】→ 打开派生流水的账单编辑弹窗 */
-function openBillEditor(billId: number | undefined, row: any) {
-  if (!billId) {
+/** P1-1：直接用后端返回的完整账单对象传给 BillForm，不再拼假账单（避免103/33011/标题被冲） */
+function openBillEditor(row: any) {
+  const bill = pickBillForEditor(row);
+  if (!bill) {
     message("该期次还没有派生流水", { type: "warning" });
     return;
   }
-  billEditorRow.value = {
-    billId,
-    bookId: props.bookId,
-    title: row.remark || "存单派生流水",
-    billType: row.principalAmount > 0 ? 3 : 2,
-    accountId: undefined,
-    amount: row.actualAmount ?? row.amount,
-    tradeTime: row.tradeTime || row.receivedDate,
-    remark: row.remark,
-    depositId: props.depositId
-  };
+  billEditorRow.value = bill;
   billEditorVisible.value = true;
 }
 

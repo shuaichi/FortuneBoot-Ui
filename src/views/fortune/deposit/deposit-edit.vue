@@ -194,7 +194,7 @@ watch(visible, async open => {
   form.interestType = d.interestType;
   form.payFrequency = d.payFrequency;
   form.payDay = d.payDay;
-  form.remark = (d as any).remark ?? "";
+  form.remark = d.remark ?? "";
   try {
     const groupRes = await getDefaultGroupId();
     const res = await getEnableAccountList(groupRes.data);

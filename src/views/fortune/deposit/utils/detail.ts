@@ -8,6 +8,11 @@ import {
   PAY_FREQUENCY_LABELS
 } from "@/api/fortune/deposit";
 
+/** P1-1：账单编辑弹窗直接用后端返回的完整 bill，不再用期次行猜字段 */
+export function pickBillForEditor(row: any): any | null {
+  return row?.bill ?? null;
+}
+
 /** 后端 LocalDateTime 序列化带 T：统一格式化为 yyyy-MM-dd HH:mm:ss，空值回「-」 */
 export function formatDateTime(value?: string | null): string {
   if (!value) return "-";
