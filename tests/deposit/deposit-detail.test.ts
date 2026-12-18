@@ -7,6 +7,7 @@ vi.mock("@/utils/http", () => ({
 import {
   canCancelDeposit,
   canConfirmInstallment,
+  formatDateTime,
   interestDesc,
   progressPercent
 } from "@/views/fortune/deposit/utils/detail";
@@ -78,5 +79,11 @@ describe("存单详情纯逻辑", () => {
     expect(interestDesc(INTEREST_TYPE.MATURITY, undefined, undefined)).toBe(
       "到期一次还本付息"
     );
+  });
+
+  it("G-4：时间格式化去 T，空值回「-」", () => {
+    expect(formatDateTime("2026-12-18T15:30:12")).toBe("2026-12-18 15:30:12");
+    expect(formatDateTime("2026-12-18 15:30:12")).toBe("2026-12-18 15:30:12");
+    expect(formatDateTime(null)).toBe("-");
   });
 });

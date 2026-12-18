@@ -75,6 +75,22 @@ export interface AddDepositCommand {
   remark?: string;
 }
 
+/** 编辑存单入参（档1干净单全字段；档2仅名称/备注） */
+export interface ModifyDepositCommand {
+  bookId: number;
+  depositId: number;
+  depositName: string;
+  bankAccountId: number;
+  principal: number;
+  annualRate: number;
+  startDate: string;
+  termMonths: number;
+  interestType: number;
+  payFrequency?: number;
+  payDay?: number;
+  remark?: string;
+}
+
 /** 派息计划预览入参（与建单计息部分一致，无 requestId/银行卡/名称） */
 export interface PreviewScheduleCommand {
   bookId: number;
@@ -116,15 +132,25 @@ export interface InstallmentVo {
   periodStart: string;
   dueDate: string;
   days: number;
+  /** 计划利息（建单值，不随账单改） */
   interestAmount: number;
+  /** 派生流水实际金额（未确认为 null） */
+  actualAmount?: number | null;
   principalAmount: number;
   status: number;
   statusDesc: string;
   confirmDate?: string;
+  interestBillId?: number;
+  principalBillId?: number;
+  accountName?: string;
+  tradeTime?: string;
+  remark?: string;
+  fileNames?: string[];
 }
 
 export interface ExtraVo {
   extraId: number;
+  billId?: number;
   amount: number;
   receivedDate: string;
   accountId?: number;
@@ -220,6 +246,10 @@ const BASE = "/fortune/deposit";
 
 export const addDeposit = (command: AddDepositCommand) =>
   http.request("post", `${BASE}/add`, { data: command });
+
+/** 编辑存单：返回最新详情 */
+export const modifyDeposit = (command: ModifyDepositCommand) =>
+  http.request("post", `${BASE}/modify`, { data: command });
 
 export const getDepositPage = (query: DepositQuery) =>
   http.request("get", `${BASE}/getPage`, { params: query });

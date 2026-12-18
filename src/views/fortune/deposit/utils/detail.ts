@@ -8,6 +8,13 @@ import {
   PAY_FREQUENCY_LABELS
 } from "@/api/fortune/deposit";
 
+/** 后端 LocalDateTime 序列化带 T：统一格式化为 yyyy-MM-dd HH:mm:ss，空值回「-」 */
+export function formatDateTime(value?: string | null): string {
+  if (!value) return "-";
+  const d = dayjs(value);
+  return d.isValid() ? d.format("YYYY-MM-DD HH:mm:ss") : "-";
+}
+
 /** 持有进度（%）：held/(held+remaining)，四舍五入 */
 export function progressPercent(held: number, remaining: number): number {
   const total = held + remaining;

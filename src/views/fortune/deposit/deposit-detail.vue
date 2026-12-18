@@ -101,18 +101,51 @@
             >
           </el-table-column>
           <el-table-column prop="days" label="天数" width="70" />
-          <el-table-column label="利息" width="100">
-            <template #default="{ row }"
-              >¥{{ formatMoney(row.interestAmount) }}</template
-            >
+          <el-table-column label="计划利息" width="100">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                @click="openBillEditor(row.interestBillId, row)"
+                >¥{{ formatMoney(row.interestAmount) }}</el-button
+              >
+            </template>
+          </el-table-column>
+          <el-table-column label="实际金额" width="100">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.actualAmount != null"
+                link
+                type="primary"
+                @click="openBillEditor(row.interestBillId, row)"
+                >¥{{ formatMoney(row.actualAmount) }}</el-button
+              >
+              <span v-else>-</span>
+            </template>
           </el-table-column>
           <el-table-column label="本金" width="110">
             <template #default="{ row }"
               >¥{{ formatMoney(row.principalAmount) }}</template
             >
           </el-table-column>
+          <el-table-column label="银行" width="110">
+            <template #default="{ row }">{{ row.accountName || "-" }}</template>
+          </el-table-column>
+          <el-table-column label="时间" width="160">
+            <template #default="{ row }">{{
+              formatDateTime(row.tradeTime)
+            }}</template>
+          </el-table-column>
+          <el-table-column label="备注" min-width="120">
+            <template #default="{ row }">{{ row.remark || "-" }}</template>
+          </el-table-column>
+          <el-table-column label="附件" width="100">
+            <template #default="{ row }">{{
+              row.fileNames?.length ? row.fileNames.join("、") : "-"
+            }}</template>
+          </el-table-column>
           <el-table-column prop="statusDesc" label="状态" width="90" />
-          <el-table-column label="操作" width="100">
+          <el-table-column label="操作" width="140">
             <template #default="{ row }">
               <el-button
                 v-if="canConfirmInstallment(row.status, row.dueDate, today)"
@@ -121,9 +154,13 @@
                 @click="onConfirmInstallment(row)"
                 >确认到账</el-button
               >
-              <span v-else-if="row.confirmDate" class="text-xs text-gray-400">{{
-                row.confirmDate
-              }}</span>
+              <el-button
+                v-if="row.interestBillId"
+                link
+                type="primary"
+                @click="openBillEditor(row.interestBillId, row)"
+                >修改</el-button
+              >
             </template>
           </el-table-column>
         </el-table>
@@ -136,23 +173,49 @@
           >
         </div>
         <el-table :data="detail.extras" border size="small" class="mb-4">
-          <el-table-column label="金额" width="120">
-            <template #default="{ row }"
-              >¥{{ formatMoney(row.amount) }}</template
-            >
+          <el-table-column label="到账金额" width="120">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                @click="openBillEditor(row.billId, row)"
+                >¥{{ formatMoney(row.amount) }}</el-button
+              >
+            </template>
           </el-table-column>
-          <el-table-column prop="receivedDate" label="到账时间" width="170" />
-          <el-table-column prop="accountName" label="到账账户" width="120" />
-          <el-table-column prop="remark" label="备注" />
+          <el-table-column label="到账时间" width="170">
+            <template #default="{ row }">{{
+              formatDateTime(row.receivedDate)
+            }}</template>
+          </el-table-column>
+          <el-table-column label="银行" width="120">
+            <template #default="{ row }">{{ row.accountName || "-" }}</template>
+          </el-table-column>
+          <el-table-column label="备注" min-width="120">
+            <template #default="{ row }">{{ row.remark || "-" }}</template>
+          </el-table-column>
           <el-table-column label="附件" width="120">
             <template #default="{ row }">{{
               row.fileNames?.length ? row.fileNames.join("、") : "-"
             }}</template>
           </el-table-column>
+          <el-table-column label="操作" width="80">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                @click="openBillEditor(row.billId, row)"
+                >修改</el-button
+              >
+            </template>
+          </el-table-column>
         </el-table>
 
         <!-- 底部操作 -->
         <div class="flex gap-2">
+          <el-button type="primary" plain @click="openEditDeposit"
+            >编辑存单</el-button
+          >
           <el-button
             v-if="detail.status === DEPOSIT_STATUS.ACTIVE"
             type="warning"
@@ -251,6 +314,26 @@
           </template>
         </el-dialog>
 
+        <!-- G-3 编辑存单弹窗 -->
+        <DepositEdit
+          v-if="editVisible && detail"
+          v-model="editVisible"
+          :book-id="bookId"
+          :detail="detail"
+          @success="onEditSuccess"
+        />
+
+        <!-- G-1/G-2 派生流水账单编辑弹窗（点金额/修改同一个入口） -->
+        <BillForm
+          v-if="billEditorVisible"
+          v-model="billEditorVisible"
+          :group-id="groupId"
+          :book-id="bookId"
+          type="edit"
+          :row="billEditorRow"
+          @success="onBillEditorSuccess"
+        />
+
         <EarlyWithdraw
           v-if="withdrawVisible"
           v-model="withdrawVisible"
@@ -286,10 +369,13 @@ import { formatMoney, statusTagType } from "@/views/fortune/deposit/utils/hook";
 import {
   canCancelDeposit,
   canConfirmInstallment,
+  formatDateTime,
   interestDesc as buildInterestDesc,
   progressPercent
 } from "@/views/fortune/deposit/utils/detail";
 import EarlyWithdraw from "@/views/fortune/deposit/deposit-early-withdraw.vue";
+import DepositEdit from "@/views/fortune/deposit/deposit-edit.vue";
+import BillForm from "@/views/fortune/bill/bill-form.vue";
 
 defineOptions({ name: "DepositDetail" });
 
@@ -322,6 +408,12 @@ const extraAccountOptions = ref<
   Array<{ accountId: number; accountName: string }>
 >([]);
 const extraFileList = ref<Array<any>>([]);
+// G-3 编辑存单
+const editVisible = ref(false);
+// G-1/G-2 点金额/【修改】打开账单编辑弹窗
+const billEditorVisible = ref(false);
+const billEditorRow = ref<any>(null);
+const groupId = ref<number>(0);
 const today = dayjs().format("YYYY-MM-DD");
 
 const interestDesc = computed(() => {
@@ -344,13 +436,53 @@ const canCancel = computed(() => {
 async function load() {
   loading.value = true;
   try {
-    const res = await getDepositDetail(props.bookId, props.depositId);
+    const [res, groupRes] = await Promise.all([
+      getDepositDetail(props.bookId, props.depositId),
+      getDefaultGroupId()
+    ]);
     detail.value = res.data as DepositDetailVo;
+    groupId.value = groupRes.data;
   } catch (error: any) {
     message(error?.msg ?? "加载详情失败", { type: "error" });
   } finally {
     loading.value = false;
   }
+}
+
+/** G-3：打开编辑存单弹窗 */
+function openEditDeposit() {
+  editVisible.value = true;
+}
+
+/** G-1/G-2：点金额或【修改】→ 打开派生流水的账单编辑弹窗 */
+function openBillEditor(billId: number | undefined, row: any) {
+  if (!billId) {
+    message("该期次还没有派生流水", { type: "warning" });
+    return;
+  }
+  billEditorRow.value = {
+    billId,
+    bookId: props.bookId,
+    title: row.remark || "存单派生流水",
+    billType: row.principalAmount > 0 ? 3 : 2,
+    accountId: undefined,
+    amount: row.actualAmount ?? row.amount,
+    tradeTime: row.tradeTime || row.receivedDate,
+    remark: row.remark,
+    depositId: props.depositId
+  };
+  billEditorVisible.value = true;
+}
+
+function onBillEditorSuccess() {
+  billEditorVisible.value = false;
+  void load();
+  emit("confirmed");
+}
+
+function onEditSuccess() {
+  void load();
+  emit("confirmed");
 }
 
 watch(

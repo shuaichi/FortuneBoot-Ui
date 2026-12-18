@@ -24,6 +24,7 @@ import {
   getDepositPage,
   getDepositReminders,
   INTEREST_TYPE,
+  modifyDeposit,
   PAY_FREQUENCY,
   previewEarlyWithdraw,
   REMINDER_TYPE,
@@ -154,6 +155,26 @@ describe("存单 API HTTP 契约", () => {
     expect(INTEREST_TYPE).toEqual({ MATURITY: 1, PERIODIC: 2 });
     expect(PAY_FREQUENCY).toEqual({ MONTHLY: 1, QUARTERLY: 2, YEARLY: 3 });
     expect(REMINDER_TYPE).toEqual({ INTEREST: 1, FINAL: 2, ONE_TIME: 3 });
+  });
+
+  it("编辑存单 POST /fortune/deposit/modify", async () => {
+    const cmd = {
+      bookId: 1,
+      depositId: 2,
+      depositName: "改名",
+      bankAccountId: 1,
+      principal: 170000,
+      annualRate: 9,
+      startDate: "2026-12-07",
+      termMonths: 6,
+      interestType: 2,
+      payFrequency: 1,
+      payDay: 10
+    };
+    await modifyDeposit(cmd);
+    expect(request).toHaveBeenCalledWith("post", "/fortune/deposit/modify", {
+      data: cmd
+    });
   });
 
   it("额外利息走 multipart（data JSON + files）", async () => {
