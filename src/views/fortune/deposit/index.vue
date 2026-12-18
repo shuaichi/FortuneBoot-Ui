@@ -12,7 +12,10 @@
       <template #title>
         <div class="flex flex-wrap items-center gap-2">
           <span>{{ r.text }}</span>
-          <span v-if="r.overdueDays > 0" class="text-red-500"
+          <span v-if="r.earlyDays > 0" class="text-blue-500"
+            >距付息日还有 {{ r.earlyDays }} 天</span
+          >
+          <span v-else-if="r.overdueDays > 0" class="text-red-500"
             >逾期 {{ r.overdueDays }} 天</span
           >
           <span>¥{{ formatMoney(r.interestAmount) }}</span>

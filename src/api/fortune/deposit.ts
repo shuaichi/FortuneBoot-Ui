@@ -1,5 +1,8 @@
 import { http } from "@/utils/http";
 
+/** 确认到账开放窗口：付息日前 N 天起可确认（与后端 DepositConstants 一致） */
+export const CONFIRM_WINDOW_DAYS = 7;
+
 /** 存单状态 */
 export const DEPOSIT_STATUS = {
   ACTIVE: 1,
@@ -124,7 +127,10 @@ export interface ExtraVo {
   extraId: number;
   amount: number;
   receivedDate: string;
+  accountId?: number;
+  accountName?: string;
   remark?: string;
+  fileNames?: string[];
 }
 
 export interface DepositListVo {
@@ -201,6 +207,8 @@ export interface DepositReminderVo {
   reminderTypeDesc: string;
   dueDate: string;
   overdueDays: number;
+  /** 距付息日还有几天（>0=提前到账） */
+  earlyDays: number;
   interestAmount: number;
   principalAmount: number;
   totalAmount: number;
@@ -227,8 +235,12 @@ export const previewSchedule = (command: PreviewScheduleCommand) =>
 export const confirmInstallment = (command: ConfirmInstallmentCommand) =>
   http.request("post", `${BASE}/confirmInstallment`, { data: command });
 
-export const addExtraInterest = (command: AddExtraInterestCommand) =>
-  http.request("post", `${BASE}/addExtraInterest`, { data: command });
+/** 额外利息：multipart（data JSON + files 附件），与账单 addBill 同构 */
+export const addExtraInterest = (formData: FormData) =>
+  http.request("post", `${BASE}/addExtraInterest`, {
+    data: formData,
+    headers: { "Content-Type": "multipart/form-data" }
+  });
 
 export const previewEarlyWithdraw = (command: EarlyWithdrawCommand) =>
   http.request("post", `${BASE}/previewEarlyWithdraw`, { data: command });

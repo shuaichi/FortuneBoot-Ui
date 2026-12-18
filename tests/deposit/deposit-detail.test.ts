@@ -25,7 +25,22 @@ describe("存单详情纯逻辑", () => {
     expect(progressPercent(0, 0)).toBe(0);
   });
 
-  it("待收且 dueDate<=今天 才可确认；已确认/已作废/未来到期都不可", () => {
+  it("E四象限：due=today+7可/today+8不可/today-1可/非PENDING不可", () => {
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.PENDING, "2026-12-25", today)
+    ).toBe(true); // today+7
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.PENDING, "2026-12-26", today)
+    ).toBe(false); // today+8
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.PENDING, "2026-12-17", today)
+    ).toBe(true); // today-1
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.CONFIRMED, "2026-12-25", today)
+    ).toBe(false);
+  });
+
+  it("待收且 dueDate<=今天+7 才可确认；已确认/已作废/远期都不可", () => {
     expect(
       canConfirmInstallment(INSTALLMENT_STATUS.PENDING, "2026-12-10", today)
     ).toBe(true);

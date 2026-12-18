@@ -14,6 +14,7 @@ vi.mock("@/utils/http", () => ({
 
 import {
   addDeposit,
+  addExtraInterest,
   confirmInstallment,
   DEPOSIT_STATUS,
   earlyWithdraw,
@@ -153,5 +154,22 @@ describe("存单 API HTTP 契约", () => {
     expect(INTEREST_TYPE).toEqual({ MATURITY: 1, PERIODIC: 2 });
     expect(PAY_FREQUENCY).toEqual({ MONTHLY: 1, QUARTERLY: 2, YEARLY: 3 });
     expect(REMINDER_TYPE).toEqual({ INTEREST: 1, FINAL: 2, ONE_TIME: 3 });
+  });
+
+  it("额外利息走 multipart（data JSON + files）", async () => {
+    const fd = new FormData();
+    fd.append(
+      "data",
+      JSON.stringify({ bookId: 1, depositId: 2, amount: 1700 })
+    );
+    await addExtraInterest(fd);
+    expect(request).toHaveBeenCalledWith(
+      "post",
+      "/fortune/deposit/addExtraInterest",
+      {
+        data: fd,
+        headers: { "Content-Type": "multipart/form-data" }
+      }
+    );
   });
 });

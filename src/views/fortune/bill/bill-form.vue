@@ -11,6 +11,14 @@
     @opened="handleOpened"
   >
     <el-form ref="formRef" :model="formData" label-width="120px" :rules="rules">
+      <el-alert
+        v-if="depositDerived"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-2"
+        title="存单派生流水：只能修改金额、交易时间、备注与附件；本金类金额锁定（要改本金请作废重开）"
+      />
       <el-row :gutter="30">
         <re-col :value="12">
           <el-form-item prop="bookId" label="所属账本">
@@ -103,6 +111,7 @@
               placeholder="请选择账户"
               style="width: 100%"
               clearable
+              :disabled="depositLocked"
             >
               <el-option
                 v-for="item in accountOptions"
@@ -164,6 +173,7 @@
                 filterable
                 placeholder="请选择分类"
                 style="width: 100%"
+                :disabled="depositLocked"
                 :props="categoryTreeProps"
                 clearable
                 node-key="categoryId"
@@ -824,6 +834,13 @@ const rowReadOnly = computed(() => {
 });
 const orderSelectDisabled = computed(
   () => lockOrderContext.value || rowReadOnly.value
+);
+// C段：存单派生单——账本/账户/类型/分类锁定，只能改金额/时间/备注/附件
+const depositDerived = computed(
+  () => props.type === "edit" && !!props.row?.depositId
+);
+const depositLocked = computed(
+  () => depositDerived.value || lockOrderContext.value || rowReadOnly.value
 );
 const currentOrderComponent = computed<OrderComponent | null>(() => {
   if (isOrderLinkedBillType(formData.billType)) {

@@ -1,4 +1,6 @@
+import dayjs from "dayjs";
 import {
+  CONFIRM_WINDOW_DAYS,
   DEPOSIT_STATUS,
   INSTALLMENT_STATUS,
   INTEREST_TYPE,
@@ -13,13 +15,16 @@ export function progressPercent(held: number, remaining: number): number {
   return Math.round((held / total) * 100);
 }
 
-/** 待收且付息日<=今天才显示「确认到账」 */
+/** 待收且付息日 <= 今天+7天 才显示「确认到账」（含带本金的末期/到期一次） */
 export function canConfirmInstallment(
   status: number,
   dueDate: string,
   today: string
 ): boolean {
-  return status === INSTALLMENT_STATUS.PENDING && dueDate <= today;
+  const openFrom = dayjs(today)
+    .add(CONFIRM_WINDOW_DAYS, "day")
+    .format("YYYY-MM-DD");
+  return status === INSTALLMENT_STATUS.PENDING && dueDate <= openFrom;
 }
 
 /** 作废：仅存续中、无任何已确认期次、无额外利息 */

@@ -131,7 +131,7 @@
         <!-- 额外利息 -->
         <div class="section-title">
           额外利息
-          <el-button link type="primary" @click="extraVisible = true"
+          <el-button link type="primary" @click="openExtraDialog"
             >记一笔额外利息</el-button
           >
         </div>
@@ -141,8 +141,14 @@
               >¥{{ formatMoney(row.amount) }}</template
             >
           </el-table-column>
-          <el-table-column prop="receivedDate" label="到账日" width="120" />
+          <el-table-column prop="receivedDate" label="到账时间" width="170" />
+          <el-table-column prop="accountName" label="到账账户" width="120" />
           <el-table-column prop="remark" label="备注" />
+          <el-table-column label="附件" width="120">
+            <template #default="{ row }">{{
+              row.fileNames?.length ? row.fileNames.join("、") : "-"
+            }}</template>
+          </el-table-column>
         </el-table>
 
         <!-- 底部操作 -->
@@ -160,9 +166,38 @@
           <el-button @click="exportMachine">导出 JSON</el-button>
         </div>
 
-        <!-- 额外利息弹窗 -->
-        <el-dialog v-model="extraVisible" title="记一笔额外利息" width="420">
-          <el-form :model="extraForm" label-width="80px">
+        <!-- 确认到账弹窗：时间精确到秒，默认当前 -->
+        <el-dialog v-model="confirmVisible" title="确认到账" width="440">
+          <div v-if="confirmRow" class="mb-4">
+            第 {{ confirmRow.seq }} 期：利息 ¥{{
+              formatMoney(confirmRow.interestAmount)
+            }}
+            <span v-if="confirmRow.principalAmount > 0">
+              + 本金 ¥{{ formatMoney(confirmRow.principalAmount) }}</span
+            >
+          </div>
+          <el-form label-width="100px">
+            <el-form-item label="确认时间">
+              <el-date-picker
+                v-model="confirmForm.confirmDate"
+                type="datetime"
+                placeholder="选择日期时间"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                style="width: 100%"
+              />
+            </el-form-item>
+          </el-form>
+          <template #footer>
+            <el-button @click="confirmVisible = false">取消</el-button>
+            <el-button type="primary" @click="doConfirmInstallment"
+              >确认到账</el-button
+            >
+          </template>
+        </el-dialog>
+
+        <!-- 额外利息弹窗：金额/到账时间/到款账户/备注/附件（沿用账单附件组件范式） -->
+        <el-dialog v-model="extraVisible" title="记一笔额外利息" width="520">
+          <el-form :model="extraForm" label-width="90px">
             <el-form-item label="金额">
               <el-input-number
                 v-model="extraForm.amount"
@@ -171,16 +206,43 @@
                 style="width: 100%"
               />
             </el-form-item>
-            <el-form-item label="到账日">
+            <el-form-item label="到账时间">
               <el-date-picker
                 v-model="extraForm.receivedDate"
-                type="date"
-                value-format="YYYY-MM-DD"
+                type="datetime"
+                placeholder="选择日期时间"
+                value-format="YYYY-MM-DD HH:mm:ss"
                 style="width: 100%"
               />
             </el-form-item>
+            <el-form-item label="到款账户">
+              <el-select
+                v-model="extraForm.accountId"
+                placeholder="默认存单银行卡"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="a in extraAccountOptions"
+                  :key="a.accountId"
+                  :label="a.accountName"
+                  :value="a.accountId"
+                />
+              </el-select>
+            </el-form-item>
             <el-form-item label="备注">
               <el-input v-model="extraForm.remark" maxlength="200" />
+            </el-form-item>
+            <el-form-item label="附件">
+              <el-upload
+                multiple
+                :auto-upload="false"
+                list-type="picture"
+                :on-change="onExtraFileChange"
+                :on-remove="onExtraFileRemove"
+                :file-list="extraFileList"
+              >
+                <el-button type="primary" link>上传附件</el-button>
+              </el-upload>
             </el-form-item>
           </el-form>
           <template #footer>
@@ -206,6 +268,8 @@ import { computed, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import { ElMessageBox } from "element-plus";
 import { message } from "@/utils/message";
+import { getEnableAccountList } from "@/api/fortune/account";
+import { getDefaultGroupId } from "@/api/fortune/group";
 import {
   addExtraInterest,
   confirmInstallment,
@@ -241,7 +305,23 @@ const loading = ref(false);
 const detail = ref<DepositDetailVo | null>(null);
 const extraVisible = ref(false);
 const withdrawVisible = ref(false);
-const extraForm = reactive({ amount: 0, receivedDate: "", remark: "" });
+// 确认到账弹窗（时间到秒）
+const confirmVisible = ref(false);
+const confirmRow = ref<InstallmentVo | null>(null);
+const confirmForm = reactive({
+  confirmDate: dayjs().format("YYYY-MM-DD HH:mm:ss")
+});
+// 额外利息弹窗
+const extraForm = reactive({
+  amount: 0,
+  receivedDate: dayjs().format("YYYY-MM-DD HH:mm:ss"),
+  accountId: undefined as number | undefined,
+  remark: ""
+});
+const extraAccountOptions = ref<
+  Array<{ accountId: number; accountName: string }>
+>([]);
+const extraFileList = ref<Array<any>>([]);
 const today = dayjs().format("YYYY-MM-DD");
 
 const interestDesc = computed(() => {
@@ -286,25 +366,24 @@ watch(
   { immediate: true }
 );
 
-async function onConfirmInstallment(row: InstallmentVo) {
-  try {
-    await ElMessageBox.confirm(
-      `确认第 ${row.seq} 期到账：利息 ¥${formatMoney(row.interestAmount)}` +
-        (row.principalAmount > 0
-          ? ` + 本金 ¥${formatMoney(row.principalAmount)}`
-          : ""),
-      "确认到账",
-      { type: "warning" }
-    );
-  } catch {
-    return;
-  }
+/** 打开确认弹窗（时间默认当前到秒，可改） */
+function onConfirmInstallment(row: InstallmentVo) {
+  confirmRow.value = row;
+  confirmForm.confirmDate = dayjs().format("YYYY-MM-DD HH:mm:ss");
+  confirmVisible.value = true;
+}
+
+async function doConfirmInstallment() {
+  const row = confirmRow.value;
+  if (!row) return;
   try {
     await confirmInstallment({
       bookId: props.bookId,
       depositId: props.depositId,
-      installmentId: row.installmentId
+      installmentId: row.installmentId,
+      confirmDate: confirmForm.confirmDate
     });
+    confirmVisible.value = false;
     message("确认到账成功", { type: "success" });
     await load();
     emit("confirmed");
@@ -313,15 +392,52 @@ async function onConfirmInstallment(row: InstallmentVo) {
   }
 }
 
+/** 打开额外利息弹窗时加载可收款账户（默认选中存单银行卡） */
+async function openExtraDialog() {
+  extraForm.receivedDate = dayjs().format("YYYY-MM-DD HH:mm:ss");
+  extraForm.accountId = detail.value?.bankAccountId;
+  extraFileList.value = [];
+  try {
+    const groupRes = await getDefaultGroupId();
+    const res = await getEnableAccountList(groupRes.data);
+    extraAccountOptions.value = (res.data ?? [])
+      .filter((a: any) => a.canIncome && a.enable)
+      .map((a: any) => ({
+        accountId: a.accountId,
+        accountName: a.accountName
+      }));
+  } catch {
+    // 账户加载失败不影响手填（默认银行卡已在）
+  }
+  extraVisible.value = true;
+}
+
+function onExtraFileChange(uploadFile: any) {
+  extraFileList.value.push(uploadFile);
+}
+function onExtraFileRemove(uploadFile: any) {
+  const idx = extraFileList.value.findIndex(f => f.uid === uploadFile.uid);
+  if (idx >= 0) extraFileList.value.splice(idx, 1);
+}
+
 async function submitExtra() {
   try {
-    await addExtraInterest({
-      bookId: props.bookId,
-      depositId: props.depositId,
-      amount: extraForm.amount,
-      receivedDate: extraForm.receivedDate || today,
-      remark: extraForm.remark || undefined
-    });
+    const fd = new FormData();
+    fd.append(
+      "data",
+      JSON.stringify({
+        bookId: props.bookId,
+        depositId: props.depositId,
+        amount: extraForm.amount,
+        receivedDate: extraForm.receivedDate || undefined,
+        accountId: extraForm.accountId,
+        remark: extraForm.remark || undefined
+      })
+    );
+    for (const f of extraFileList.value) {
+      if (f.raw) fd.append("files", f.raw);
+    }
+    await addExtraInterest(fd);
     extraVisible.value = false;
     message("已记额外利息", { type: "success" });
     await load();

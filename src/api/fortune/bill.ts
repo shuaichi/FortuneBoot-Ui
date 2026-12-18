@@ -136,6 +136,8 @@ export interface BillVo {
   /** V2流水允许动作；旧接口没有该字段时按旧能力处理 */
   allowedActions?: string[];
   readOnlyReason?: string | null;
+  /** 存单派生流水标识（非空时账户/账本/类型/分类只读） */
+  depositId?: number;
 }
 
 // 分页查询
