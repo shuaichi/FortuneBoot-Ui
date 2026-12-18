@@ -30,6 +30,11 @@ import dayjs from "dayjs";
 import { useRouter } from "vue-router";
 import { getCurrencySymbol } from "@/utils/currency";
 import { getAccountIcon } from "@/utils/accountIcon";
+import {
+  ACCOUNT_TYPE,
+  ACCOUNT_TYPE_CREATE_OPTIONS,
+  ACCOUNT_TYPE_OPTIONS
+} from "@/utils/accountTypes";
 import { IconifyIconOnline } from "@/components/ReIcon";
 
 export function useHook() {
@@ -56,12 +61,9 @@ export function useHook() {
     background: true
   });
 
-  const accountTypeOptions = [
-    { value: 1, label: "活期" },
-    { value: 2, label: "信用" },
-    { value: 3, label: "资产" },
-    { value: 4, label: "贷款" }
-  ];
+  // 列表筛选用全部类型（含固定存款）；新建账户表单另用 CREATE_OPTIONS（不含 5）
+  const accountTypeOptions = ACCOUNT_TYPE_OPTIONS;
+  const accountTypeCreateOptions = ACCOUNT_TYPE_CREATE_OPTIONS;
 
   const columns: TableColumnList = [
     {
@@ -303,10 +305,20 @@ export function useHook() {
 
   function hideColumn(barRef?: any) {
     const type = searchForm.accountType;
-    barRef?.handleCheckColumnListChange(type === 4, "利率");
-    barRef?.handleCheckColumnListChange(type === 4 || type === 2, "额度");
-    barRef?.handleCheckColumnListChange(type === 2, "账单日");
-    barRef?.handleCheckColumnListChange(type === 4 || type === 2, "还款日");
+    // 固定存款（5）与贷款（4）不适用额度/账单日/还款日/利率，统一隐藏
+    const hideCredit = type === ACCOUNT_TYPE.CREDIT;
+    const hideLoanOrDeposit =
+      type === ACCOUNT_TYPE.LOAN || type === ACCOUNT_TYPE.DEPOSIT;
+    barRef?.handleCheckColumnListChange(hideLoanOrDeposit, "利率");
+    barRef?.handleCheckColumnListChange(
+      hideLoanOrDeposit || hideCredit,
+      "额度"
+    );
+    barRef?.handleCheckColumnListChange(hideCredit, "账单日");
+    barRef?.handleCheckColumnListChange(
+      hideLoanOrDeposit || hideCredit,
+      "还款日"
+    );
   }
 
   async function handleCanExpenseClick(row: AccountVo) {
@@ -539,6 +551,7 @@ export function useHook() {
     dataList,
     pagination,
     accountTypeOptions,
+    accountTypeCreateOptions,
     currencyTemplateOptions,
     groupOptions,
     adjustVisible,

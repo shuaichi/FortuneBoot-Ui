@@ -1,0 +1,46 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/utils/http", () => ({
+  http: { request: vi.fn(), download: vi.fn() }
+}));
+
+import {
+  canCancelDeposit,
+  canConfirmInstallment,
+  progressPercent
+} from "@/views/fortune/deposit/utils/detail";
+import { DEPOSIT_STATUS, INSTALLMENT_STATUS } from "@/api/fortune/deposit";
+
+const today = "2026-12-18";
+
+describe("存单详情纯逻辑", () => {
+  it("进度 = held/(held+remaining)，薛单 11/171 → 6%", () => {
+    expect(progressPercent(11, 171)).toBe(6);
+    expect(progressPercent(0, 0)).toBe(0);
+  });
+
+  it("待收且 dueDate<=今天 才可确认；已确认/已作废/未来到期都不可", () => {
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.PENDING, "2026-12-10", today)
+    ).toBe(true);
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.PENDING, today, today)
+    ).toBe(true);
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.PENDING, "2027-01-10", today)
+    ).toBe(false);
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.CONFIRMED, "2026-12-10", today)
+    ).toBe(false);
+    expect(
+      canConfirmInstallment(INSTALLMENT_STATUS.VOIDED, "2026-12-10", today)
+    ).toBe(false);
+  });
+
+  it("作废仅无已确认期次且无额外利息；存续中", () => {
+    expect(canCancelDeposit(DEPOSIT_STATUS.ACTIVE, 0, 0)).toBe(true);
+    expect(canCancelDeposit(DEPOSIT_STATUS.ACTIVE, 1, 0)).toBe(false);
+    expect(canCancelDeposit(DEPOSIT_STATUS.ACTIVE, 0, 1)).toBe(false);
+    expect(canCancelDeposit(DEPOSIT_STATUS.MATURED, 0, 0)).toBe(false);
+  });
+});

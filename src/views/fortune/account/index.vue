@@ -19,6 +19,9 @@
         <el-radio-button :label="4" class="quarter-width"
           >贷 款
         </el-radio-button>
+        <el-radio-button :label="ACCOUNT_TYPE.DEPOSIT" class="quarter-width"
+          >固定存款
+        </el-radio-button>
       </el-radio-group>
     </div>
     <div>
@@ -230,13 +233,20 @@
           >
             <!-- 操作列 -->
             <template #operation="{ row }">
-              <el-button link type="success" @click="openAdjustDialog(row)">
+              <!-- 固定存款账户由存单自动管理：只读，不提供余额调整/编辑/回收站，保留对账 -->
+              <el-button
+                v-if="searchForm.accountType !== ACCOUNT_TYPE.DEPOSIT"
+                link
+                type="success"
+                @click="openAdjustDialog(row)"
+              >
                 余额调整
               </el-button>
               <el-button link type="primary" @click="reconcileAccounts(row)">
                 对账
               </el-button>
               <el-button
+                v-if="searchForm.accountType !== ACCOUNT_TYPE.DEPOSIT"
                 link
                 type="primary"
                 @click="openEditDialog('edit', row)"
@@ -244,6 +254,7 @@
                 编辑
               </el-button>
               <el-popconfirm
+                v-if="searchForm.accountType !== ACCOUNT_TYPE.DEPOSIT"
                 :title="`确认将【${row.accountName}】账户移入回收站？`"
                 @confirm="handleMove2RecycleBin(row)"
               >
@@ -286,6 +297,7 @@ import AccountForm from "@/views/fortune/account/account-form.vue";
 import BalanceAdjust from "@/views/fortune/account/balance-adjust.vue";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
 import { useFinanceOrderMutationEvents } from "@/views/fortune/finance-order/utils/use-finance-order-refresh";
+import { ACCOUNT_TYPE } from "@/utils/accountTypes";
 
 /** 组件name最好和菜单表中的router_name一致 */
 defineOptions({

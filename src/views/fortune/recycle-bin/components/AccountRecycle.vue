@@ -131,18 +131,14 @@ import {
 import { message } from "@/utils/message";
 import { getCurrencySymbol } from "@/utils/currency";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
+import { ACCOUNT_TYPE_OPTIONS } from "@/utils/accountTypes";
 
 const searchForm = reactive<AccountQuery>({
   recycleBin: true
 });
 const groupOptions = ref<Array<GroupVo>>();
 const defaultGroup = ref<number>();
-const accountTypeOptions = ref([
-  { label: "活期", value: 1 },
-  { label: "信用", value: 2 },
-  { label: "资产", value: 3 },
-  { label: "贷款", value: 4 }
-]);
+const accountTypeOptions = ref(ACCOUNT_TYPE_OPTIONS);
 const loading = ref(false);
 const dataList = ref<Array<AccountVo>>();
 

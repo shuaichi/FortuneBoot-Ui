@@ -1,0 +1,221 @@
+import { http } from "@/utils/http";
+
+/** 存单状态 */
+export const DEPOSIT_STATUS = {
+  ACTIVE: 1,
+  MATURED: 2,
+  EARLY_WITHDRAWN: 3
+} as const;
+
+/** 付息方式 */
+export const INTEREST_TYPE = {
+  MATURITY: 1,
+  PERIODIC: 2
+} as const;
+
+/** 付息频率 */
+export const PAY_FREQUENCY = {
+  MONTHLY: 1,
+  QUARTERLY: 2,
+  YEARLY: 3
+} as const;
+
+/** 期次状态 */
+export const INSTALLMENT_STATUS = {
+  PENDING: 1,
+  CONFIRMED: 2,
+  VOIDED: 3
+} as const;
+
+/** 提醒类型 */
+export const REMINDER_TYPE = {
+  INTEREST: 1,
+  FINAL: 2,
+  ONE_TIME: 3
+} as const;
+
+export const DEPOSIT_STATUS_LABELS: Record<number, string> = {
+  [DEPOSIT_STATUS.ACTIVE]: "存续中",
+  [DEPOSIT_STATUS.MATURED]: "已到期结清",
+  [DEPOSIT_STATUS.EARLY_WITHDRAWN]: "已提前支取"
+};
+
+export const INTEREST_TYPE_LABELS: Record<number, string> = {
+  [INTEREST_TYPE.MATURITY]: "到期一次还本付息",
+  [INTEREST_TYPE.PERIODIC]: "按期付息"
+};
+
+export const PAY_FREQUENCY_LABELS: Record<number, string> = {
+  [PAY_FREQUENCY.MONTHLY]: "按月",
+  [PAY_FREQUENCY.QUARTERLY]: "按季",
+  [PAY_FREQUENCY.YEARLY]: "按年"
+};
+
+export const REMINDER_TYPE_LABELS: Record<number, string> = {
+  [REMINDER_TYPE.INTEREST]: "按期利息",
+  [REMINDER_TYPE.FINAL]: "末期还本付息",
+  [REMINDER_TYPE.ONE_TIME]: "到期一次还本付息"
+};
+
+export interface AddDepositCommand {
+  bookId: number;
+  requestId?: string;
+  depositName?: string;
+  bankAccountId: number;
+  principal: number;
+  annualRate: number;
+  startDate: string;
+  termMonths: number;
+  interestType: number;
+  payFrequency?: number;
+  payDay?: number;
+  remark?: string;
+}
+
+export interface DepositQuery {
+  bookId: number;
+  status?: number;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+export interface InstallmentVo {
+  installmentId: number;
+  seq: number;
+  periodStart: string;
+  dueDate: string;
+  days: number;
+  interestAmount: number;
+  principalAmount: number;
+  status: number;
+  statusDesc: string;
+  confirmDate?: string;
+}
+
+export interface ExtraVo {
+  extraId: number;
+  amount: number;
+  receivedDate: string;
+  remark?: string;
+}
+
+export interface DepositListVo {
+  depositId: number;
+  depositName: string;
+  status: number;
+  statusDesc: string;
+  principal: number;
+  annualRate: number;
+  startDate: string;
+  maturityDate: string;
+  termMonths: number;
+  installmentCount: number;
+  totalInterest: number;
+  receivedInterest: number;
+  remainingInstallmentCount: number;
+  nextDueDate?: string | null;
+}
+
+export interface DepositDetailVo extends DepositListVo {
+  currencyCode?: string;
+  bankAccountId: number;
+  bankAccountName?: string;
+  depositAccountId?: number;
+  payFrequency?: number;
+  payDay?: number;
+  nextInterestAmount?: number | null;
+  maturityPrincipal: number;
+  heldDays: number;
+  remainingDays: number;
+  installments: InstallmentVo[];
+  extras: ExtraVo[];
+}
+
+export interface ConfirmInstallmentCommand {
+  bookId: number;
+  depositId: number;
+  installmentId: number;
+  confirmDate?: string;
+}
+
+export interface AddExtraInterestCommand {
+  bookId: number;
+  depositId: number;
+  amount: number;
+  receivedDate?: string;
+  accountId?: number;
+  remark?: string;
+}
+
+export interface EarlyWithdrawCommand {
+  bookId: number;
+  depositId: number;
+  withdrawDate?: string;
+  demandAnnualRate?: number;
+  recoverPaidInterest: boolean;
+}
+
+export interface EarlyWithdrawPreviewVo {
+  heldDays: number;
+  plannedTotalInterest: number;
+  demandInterest: number;
+  lossInterest: number;
+  paidInterest: number;
+  recoverAmount: number;
+  actualReceipt: number;
+}
+
+export interface DepositReminderVo {
+  depositId: number;
+  depositName: string;
+  installmentId: number;
+  reminderType: number;
+  reminderTypeDesc: string;
+  dueDate: string;
+  overdueDays: number;
+  interestAmount: number;
+  principalAmount: number;
+  totalAmount: number;
+  /** 后端已拼好的中文文案，直接展示，不要前端再拼。 */
+  text: string;
+}
+
+const BASE = "/fortune/deposit";
+
+export const addDeposit = (command: AddDepositCommand) =>
+  http.request("post", `${BASE}/add`, { data: command });
+
+export const getDepositPage = (query: DepositQuery) =>
+  http.request("get", `${BASE}/getPage`, { params: query });
+
+/** detail 是两段路径：bookId + depositId，后端会校验归属，缺 bookId 会 33001。 */
+export const getDepositDetail = (bookId: number, depositId: number) =>
+  http.request("get", `${BASE}/${bookId}/${depositId}`);
+
+export const confirmInstallment = (command: ConfirmInstallmentCommand) =>
+  http.request("post", `${BASE}/confirmInstallment`, { data: command });
+
+export const addExtraInterest = (command: AddExtraInterestCommand) =>
+  http.request("post", `${BASE}/addExtraInterest`, { data: command });
+
+export const previewEarlyWithdraw = (command: EarlyWithdrawCommand) =>
+  http.request("post", `${BASE}/previewEarlyWithdraw`, { data: command });
+
+export const earlyWithdraw = (command: EarlyWithdrawCommand) =>
+  http.request("post", `${BASE}/earlyWithdraw`, { data: command });
+
+export const getDepositReminders = (bookId: number) =>
+  http.request("get", `${BASE}/reminders`, { params: { bookId } });
+
+export const voidDeposit = (command: { bookId: number; depositId: number }) =>
+  http.request("post", `${BASE}/void`, { data: command });
+
+/** 人读导出：Excel 中文 12 列 */
+export const exportDepositHuman = (bookId: number) =>
+  http.download(`${BASE}/exportHuman`, "存单.xlsx", { params: { bookId } });
+
+/** 机读导出：JSON（字段名固定英文） */
+export const exportDepositMachine = (bookId: number) =>
+  http.download(`${BASE}/exportMachine`, "deposits.json", {
+    params: { bookId }
+  });
