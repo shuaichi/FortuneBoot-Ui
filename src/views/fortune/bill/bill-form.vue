@@ -1218,6 +1218,10 @@ async function handleOpened() {
 
   if (props.row) {
     Object.assign(formData, props.row);
+    // 后端输出/前端 el-date-picker 统一为空格格式，避免带 T 的 ISO 串回传后端反序列化失败
+    formData.tradeTime = props.row.tradeTime
+      ? dayjs(props.row.tradeTime).format("YYYY-MM-DD HH:mm:ss")
+      : props.row.tradeTime;
     formData.amount =
       props.row.amount == null ? null : String(props.row.amount);
     formData.tagIdList = props.row.tagList
