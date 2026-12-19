@@ -98,7 +98,7 @@
           border
           size="small"
           class="mb-4 cursor-pointer"
-          @row-click="openBillEditor"
+          @row-click="onRowClick"
         >
           <el-table-column prop="seq" label="期次" width="60" />
           <el-table-column label="计息区间" min-width="180">
@@ -465,6 +465,25 @@ function openBillEditor(row: any) {
   }
   billEditorRow.value = bill;
   billEditorVisible.value = true;
+}
+
+/**
+ * 付息计划整行点击按状态分流（v1.0.13）：
+ * 已确认→账单编辑；未确认且到确认窗口→确认到账弹窗；未到窗口→轻提示不弹窗。
+ * 不改被复用的 openBillEditor / onConfirmInstallment 本身。
+ */
+function onRowClick(row: InstallmentVo) {
+  if (row.status === INSTALLMENT_STATUS.CONFIRMED) {
+    openBillEditor(row);
+    return;
+  }
+  if (canConfirmInstallment(row.status, row.dueDate, today)) {
+    onConfirmInstallment(row);
+    return;
+  }
+  message(`第 ${row.seq} 期付息日 ${row.dueDate}，付息日前 7 天可确认`, {
+    type: "info"
+  });
 }
 
 function onBillEditorSuccess() {
