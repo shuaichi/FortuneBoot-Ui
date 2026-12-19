@@ -3,18 +3,14 @@
  *
  * 账户图标由用户在「账户管理」中自定义（Iconify 图标名，如 ep:wallet）。
  * 未自定义时按账户类型回退到默认图标，保证各业务页面展示一致。
+ * 图标映射统一来自 accountTypes，避免两处定义。
  */
+import {
+  ACCOUNT_FALLBACK_ICON,
+  ACCOUNT_TYPE_DEFAULT_ICON
+} from "@/utils/accountTypes";
 
-/** 账户类型默认图标：1-活期 2-信用 3-资产 4-贷款 */
-export const ACCOUNT_TYPE_DEFAULT_ICON: Record<number, string> = {
-  1: "ep:wallet",
-  2: "ep:credit-card",
-  3: "ep:coin",
-  4: "ep:money"
-};
-
-/** 无法判断账户类型时的兜底图标 */
-export const ACCOUNT_FALLBACK_ICON = "ep:credit-card";
+export { ACCOUNT_TYPE_DEFAULT_ICON, ACCOUNT_FALLBACK_ICON };
 
 interface AccountIconSource {
   /** 用户自定义图标 */
@@ -32,7 +28,7 @@ export function getAccountIcon(account?: AccountIconSource | null): string {
   }
   return (
     account.icon ||
-    ACCOUNT_TYPE_DEFAULT_ICON[account.accountType] ||
+    ACCOUNT_TYPE_DEFAULT_ICON[account.accountType as number] ||
     ACCOUNT_FALLBACK_ICON
   );
 }

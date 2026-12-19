@@ -11,6 +11,14 @@
     @opened="handleOpened"
   >
     <el-form ref="formRef" :model="formData" label-width="120px" :rules="rules">
+      <el-alert
+        v-if="depositDerived"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-2"
+        title="存单派生流水：只能修改金额、交易时间、备注与附件；本金类金额锁定（要改本金请作废重开）"
+      />
       <el-row :gutter="30">
         <re-col :value="12">
           <el-form-item prop="bookId" label="所属账本">
@@ -103,6 +111,7 @@
               placeholder="请选择账户"
               style="width: 100%"
               clearable
+              :disabled="depositLocked"
             >
               <el-option
                 v-for="item in accountOptions"
@@ -164,6 +173,7 @@
                 filterable
                 placeholder="请选择分类"
                 style="width: 100%"
+                :disabled="depositLocked"
                 :props="categoryTreeProps"
                 clearable
                 node-key="categoryId"
@@ -383,6 +393,36 @@
                     class="mr-1 shrink-0"
                   />
                   <span>{{ item.payeeName }}</span>
+                </span>
+              </el-option>
+            </el-select>
+          </el-form-item>
+        </re-col>
+        <!-- 关联归物：仅支出/收入账单可关联，自动叠加累计成本 -->
+        <re-col v-if="showLinkedGoodsKeeper" :value="12">
+          <el-form-item prop="goodsKeeperId" label="关联归物">
+            <el-select
+              v-model="formData.goodsKeeperId"
+              filterable
+              placeholder="请选择关联归物（选填）"
+              clearable
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in goodsKeeperOptions"
+                :key="item.goodsKeeperId"
+                :label="item.goodsName"
+                :value="item.goodsKeeperId"
+              >
+                <span class="flex items-center">
+                  <IconifyIconOnline icon="ep:goods" class="mr-1 shrink-0" />
+                  <span>{{ item.goodsName }}</span>
+                  <span
+                    v-if="item.accumulatedCost != null"
+                    class="ml-auto pl-2 text-xs text-gray-400"
+                  >
+                    成本 ¥{{ item.accumulatedCost }}
+                  </span>
                 </span>
               </el-option>
             </el-select>
@@ -609,6 +649,14 @@ import {
   categoryTreeProps,
   tagTreeProps
 } from "./utils/helper";
+import type { GoodsKeeperOptionVo } from "@/api/fortune/goods-keeper";
+
+/**
+ * 关联归物临时降级开关：后端 FortuneGoodsKeeperRest 尚无 GET /fortune/goods/keeper/{bookId}/options，
+ * 请求会被 SpaForwardController 转发到 index.html → 500 toast（owner 10:57 反馈）。
+ * 关闭时下拉不显示、不请求；后端补 /options 接口后（另立单）改回 true 即可恢复。
+ */
+const GOODS_KEEPER_LINK_ENABLED = false;
 
 const props = defineProps<{
   type: "add" | "edit";
@@ -655,6 +703,8 @@ interface BillFormData {
   payeeId?: OrderIdLike | null;
   billType?: number;
   toAccountId?: OrderIdLike | null;
+  /** 关联归物ID（仅支出/收入账单可关联） */
+  goodsKeeperId?: OrderIdLike | null;
   confirm: boolean;
   include: boolean;
   categoryAmountPair?: BillFormCategoryPair[];
@@ -764,6 +814,8 @@ const categoryOptions = ref<Array<CategoryVo>>([]);
 const payeeOptions = ref<Array<PayeeVo>>();
 const tagOptions = ref<Array<TagVo>>();
 const memberOptions = ref<Array<MemberVo>>();
+// 关联归物选项：临时降级不请求，保留空数组供模板 v-for（恢复开关后由后端 /options 填充）
+const goodsKeeperOptions = ref<Array<GoodsKeeperOptionVo>>([]);
 const fileList = ref([]);
 const financeOrderOptions = ref<Array<OrderOptionVo>>([]);
 const orderOptionsReady = ref(false);
@@ -787,6 +839,13 @@ const rowReadOnly = computed(() => {
 });
 const orderSelectDisabled = computed(
   () => lockOrderContext.value || rowReadOnly.value
+);
+// C段：存单派生单——账本/账户/类型/分类锁定，只能改金额/时间/备注/附件
+const depositDerived = computed(
+  () => props.type === "edit" && !!props.row?.depositId
+);
+const depositLocked = computed(
+  () => depositDerived.value || lockOrderContext.value || rowReadOnly.value
 );
 const currentOrderComponent = computed<OrderComponent | null>(() => {
   if (isOrderLinkedBillType(formData.billType)) {
@@ -824,6 +883,12 @@ const showTagsAndMembers = computed(
 );
 const showPayeeField = computed(
   () => !showMinimalAmountField.value && formData.billType !== 3
+);
+// 关联归物：仅支出(1)/收入(2) 账单可关联；受临时降级开关控制（后端 /options 未实现）
+const showLinkedGoodsKeeper = computed(
+  () =>
+    GOODS_KEEPER_LINK_ENABLED &&
+    (formData.billType === 1 || formData.billType === 2)
 );
 const showConfirmControls = computed(
   () => !showMinimalAmountField.value && !isWriteOff.value
@@ -940,6 +1005,7 @@ async function refreshEntryForBookOrType() {
   formData.memberIdList = [];
   formData.amount = null;
   formData.toAccountId = null;
+  formData.goodsKeeperId = null;
   formData.extras = [];
   categoryOptions.value = [];
   payeeOptions.value = [];
@@ -1069,6 +1135,7 @@ function resetEntryForm() {
     payeeId: null,
     billType: 1,
     toAccountId: null,
+    goodsKeeperId: null,
     confirm: true,
     include: true,
     categoryAmountPair: [{ categoryId: null, amount: null }],
@@ -1147,6 +1214,10 @@ async function handleOpened() {
 
   if (props.row) {
     Object.assign(formData, props.row);
+    // 后端输出/前端 el-date-picker 统一为空格格式，避免带 T 的 ISO 串回传后端反序列化失败
+    formData.tradeTime = props.row.tradeTime
+      ? dayjs(props.row.tradeTime).format("YYYY-MM-DD HH:mm:ss")
+      : props.row.tradeTime;
     formData.amount =
       props.row.amount == null ? null : String(props.row.amount);
     formData.tagIdList = props.row.tagList
@@ -1196,6 +1267,9 @@ async function handleOpened() {
     orderOptionsReady.value = true;
     await Promise.all([initAccountOptions(), handleCategoryPayeeTagRefresh()]);
   }
+
+  // 关联归物：后端 /options 接口未实现（临时降级），不回填、不请求
+  formData.goodsKeeperId = null;
 }
 
 function handleFile2Blob(file: any) {
@@ -1528,6 +1602,11 @@ async function handleConfirm() {
       formData.toAccountId = null;
     } else {
       formData.categoryAmountPair = [];
+    }
+
+    // 非支出/收入账单不关联归物
+    if (!showLinkedGoodsKeeper.value) {
+      formData.goodsKeeperId = null;
     }
 
     // 清理孤儿附加项 + 标准化字段（不可变：构建新数组用于提交）

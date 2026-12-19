@@ -44,6 +44,7 @@
               v-model="formData.accountType"
               placeholder="请选择类型"
               style="width: 100%"
+              :disabled="accountTypeDisabled"
             >
               <el-option
                 v-for="item in accountTypeOptions"
@@ -221,6 +222,7 @@ import ReCol from "@/components/ReCol";
 import IconSelect from "@/components/ReIcon/src/Select.vue";
 import VDialog from "@/components/VDialog/VDialog.vue";
 import { FormRules } from "element-plus";
+import { ACCOUNT_TYPE, ACCOUNT_TYPE_LABELS } from "@/utils/accountTypes";
 import {
   getCurrencyTemplate,
   getEnableGroupList,
@@ -243,7 +245,22 @@ const visible = computed({
 });
 const loading = ref(false);
 const formRef = ref();
-const { accountTypeOptions } = useHook();
+const { accountTypeCreateOptions } = useHook();
+// 新建不给「固定存款」（只由建单生成）；编辑已存在的固定存款账户时类型只读
+const accountTypeOptions = computed(() => {
+  if (props.type === "edit" && formData.accountType === ACCOUNT_TYPE.DEPOSIT) {
+    return [
+      {
+        value: ACCOUNT_TYPE.DEPOSIT,
+        label: ACCOUNT_TYPE_LABELS[ACCOUNT_TYPE.DEPOSIT]
+      }
+    ];
+  }
+  return accountTypeCreateOptions;
+});
+const accountTypeDisabled = computed(
+  () => props.type === "edit" && formData.accountType === ACCOUNT_TYPE.DEPOSIT
+);
 const currencyOptions = ref([]);
 const groupOptions = ref<Array<GroupVo>>();
 

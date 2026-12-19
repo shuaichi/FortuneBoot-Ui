@@ -37,6 +37,8 @@ export interface AddBillCommand {
   payeeId?: number;
   billType?: number;
   toAccountId?: number;
+  /** 关联归物ID（仅支出/收入账单可关联，自动叠加其累计成本） */
+  goodsKeeperId?: number | null;
   confirm: boolean;
   include: boolean;
   categoryAmountPair?: Array<CategoryAmountPairVo>;
@@ -134,6 +136,8 @@ export interface BillVo {
   /** V2流水允许动作；旧接口没有该字段时按旧能力处理 */
   allowedActions?: string[];
   readOnlyReason?: string | null;
+  /** 存单派生流水标识（非空时账户/账本/类型/分类只读） */
+  depositId?: number;
 }
 
 // 分页查询
