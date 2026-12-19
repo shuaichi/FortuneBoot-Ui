@@ -120,14 +120,15 @@
     </el-form>
 
     <!-- 派息计划预览：数字一律来自后端 previewSchedule，与保存后详情逐字段一致 -->
-    <div v-if="schedule.preview" class="schedule-preview">
+    <div v-if="schedulePreview" class="schedule-preview">
       <div class="preview-title">
-        派息计划预览：共 {{ schedule.preview.installmentCount }} 期，合计利息
-        ¥{{ formatMoney(schedule.preview.totalInterest) }}，到期日
-        {{ schedule.preview.maturityDate }}
+        派息计划预览：共 {{ schedulePreview.installmentCount }} 期，合计利息 ¥{{
+          formatMoney(schedulePreview.totalInterest)
+        }}，到期日
+        {{ schedulePreview.maturityDate }}
       </div>
       <el-table
-        :data="schedule.preview.installments"
+        :data="schedulePreview.installments"
         border
         size="small"
         max-height="220"
@@ -205,6 +206,9 @@ const form = reactive({
 });
 
 const schedule = useSchedulePreview();
+// P1-1：composable 返回普通对象，schedule.preview 是嵌套 Ref，模板不会自动解包 → 数字全空。
+// 顶层 ref 由模板自动解包，模板统一读 schedulePreview。
+const schedulePreview = schedule.preview;
 
 /** 表单变化时按后端口径触发派息预览（校验通过才请求，前端零公式） */
 watch(
@@ -321,4 +325,7 @@ async function submit() {
     loading.value = false;
   }
 }
+
+/** 暴露 form 供模板渲染级测试直接填必填项（不影响生产逻辑） */
+defineExpose({ form });
 </script>
