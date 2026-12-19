@@ -7,10 +7,14 @@ vi.mock("@/utils/http", () => ({
 import {
   canCancelDeposit,
   canConfirmInstallment,
+  canDeleteExtra,
+  canDeleteInstallment,
   formatDateTime,
   interestDesc,
   pickBillForEditor,
-  progressPercent
+  progressPercent,
+  removeExtraConfirmText,
+  removeInstallmentConfirmText
 } from "@/views/fortune/deposit/utils/detail";
 import {
   DEPOSIT_STATUS,
@@ -115,5 +119,34 @@ describe("存单详情纯逻辑", () => {
     expect(picked.title).toBe("存单利息-薛的6月期9%存单-第1期");
     expect(picked.categoryAmountPair).toHaveLength(1);
     expect(pickBillForEditor({ status: 1 })).toBeNull(); // 未确认期次无 bill
+  });
+
+  it("v1.0.8 删除按钮显示条件：仅已确认期次/有账单的额外利息显示", () => {
+    expect(canDeleteInstallment({ interestBillId: 12 })).toBe(true);
+    expect(canDeleteInstallment({ status: 1 })).toBe(false); // 待收无 billId
+    expect(canDeleteInstallment({ interestBillId: null })).toBe(false);
+    expect(canDeleteExtra({ billId: 9 })).toBe(true);
+    expect(canDeleteExtra({})).toBe(false);
+  });
+
+  it("v1.0.8 二次确认文案：末期补本金同删提示，金额原样", () => {
+    const money = (v: number) => Number(v).toFixed(2);
+    const normal = removeInstallmentConfirmText(
+      { seq: 1, interestAmount: 1425.21, principalAmount: 0 },
+      money
+    );
+    expect(normal).toContain("第 1 期");
+    expect(normal).toContain("1425.21");
+    expect(normal).not.toContain("本金");
+    const final = removeInstallmentConfirmText(
+      { seq: 6, actualAmount: 1173.7, principalAmount: 170000 },
+      money
+    );
+    expect(final).toContain("本金");
+    expect(final).toContain("170000.00");
+    expect(final).toContain("存续中");
+    expect(removeExtraConfirmText({ amount: 1700 }, money)).toContain(
+      "1700.00"
+    );
   });
 });

@@ -27,6 +27,8 @@ import {
   modifyDeposit,
   PAY_FREQUENCY,
   previewEarlyWithdraw,
+  removeExtraInterest,
+  removeInstallmentConfirm,
   REMINDER_TYPE,
   voidDeposit
 } from "@/api/fortune/deposit";
@@ -175,6 +177,27 @@ describe("存单 API HTTP 契约", () => {
     expect(request).toHaveBeenCalledWith("post", "/fortune/deposit/modify", {
       data: cmd
     });
+  });
+
+  it("删除期次确认与删除额外利息走各自 POST 路径", async () => {
+    await removeInstallmentConfirm({
+      bookId: 1,
+      depositId: 2,
+      installmentId: 3
+    });
+    expect(request).toHaveBeenCalledWith(
+      "post",
+      "/fortune/deposit/removeInstallmentConfirm",
+      { data: { bookId: 1, depositId: 2, installmentId: 3 } }
+    );
+    await removeExtraInterest({ bookId: 1, depositId: 2, extraId: 9 });
+    expect(request).toHaveBeenCalledWith(
+      "post",
+      "/fortune/deposit/removeExtraInterest",
+      {
+        data: { bookId: 1, depositId: 2, extraId: 9 }
+      }
+    );
   });
 
   it("额外利息走 multipart（data JSON + files）", async () => {

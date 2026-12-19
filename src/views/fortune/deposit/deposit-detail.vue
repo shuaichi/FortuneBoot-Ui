@@ -93,7 +93,13 @@
         <div class="section-title">
           付息计划（{{ detail.installments.length }} 期）
         </div>
-        <el-table :data="detail.installments" border size="small" class="mb-4">
+        <el-table
+          :data="detail.installments"
+          border
+          size="small"
+          class="mb-4 cursor-pointer"
+          @row-click="openBillEditor"
+        >
           <el-table-column prop="seq" label="期次" width="60" />
           <el-table-column label="计息区间" min-width="180">
             <template #default="{ row }"
@@ -107,7 +113,7 @@
                 v-if="row.bill"
                 link
                 type="primary"
-                @click="openBillEditor(row)"
+                @click.stop="openBillEditor(row)"
                 >¥{{ formatMoney(row.interestAmount) }}</el-button
               >
               <span v-else>¥{{ formatMoney(row.interestAmount) }}</span>
@@ -119,7 +125,7 @@
                 v-if="row.actualAmount != null"
                 link
                 type="primary"
-                @click="openBillEditor(row)"
+                @click.stop="openBillEditor(row)"
                 >¥{{ formatMoney(row.actualAmount) }}</el-button
               >
               <span v-else>-</span>
@@ -153,15 +159,15 @@
                 v-if="canConfirmInstallment(row.status, row.dueDate, today)"
                 link
                 type="primary"
-                @click="onConfirmInstallment(row)"
+                @click.stop="onConfirmInstallment(row)"
                 >确认到账</el-button
               >
               <el-button
-                v-if="row.interestBillId"
+                v-if="canDeleteInstallment(row)"
                 link
-                type="primary"
-                @click="openBillEditor(row)"
-                >修改</el-button
+                type="danger"
+                @click.stop="onRemoveInstallment(row)"
+                >删除</el-button
               >
             </template>
           </el-table-column>
@@ -174,10 +180,16 @@
             >记一笔额外利息</el-button
           >
         </div>
-        <el-table :data="detail.extras" border size="small" class="mb-4">
+        <el-table
+          :data="detail.extras"
+          border
+          size="small"
+          class="mb-4 cursor-pointer"
+          @row-click="openBillEditor"
+        >
           <el-table-column label="到账金额" width="120">
             <template #default="{ row }">
-              <el-button link type="primary" @click="openBillEditor(row)"
+              <el-button link type="primary" @click.stop="openBillEditor(row)"
                 >¥{{ formatMoney(row.amount) }}</el-button
               >
             </template>
@@ -200,8 +212,12 @@
           </el-table-column>
           <el-table-column label="操作" width="80">
             <template #default="{ row }">
-              <el-button link type="primary" @click="openBillEditor(row)"
-                >修改</el-button
+              <el-button
+                v-if="canDeleteExtra(row)"
+                link
+                type="danger"
+                @click.stop="onRemoveExtra(row)"
+                >删除</el-button
               >
             </template>
           </el-table-column>
@@ -361,6 +377,8 @@ import {
   exportDepositMachine,
   getDepositDetail,
   INSTALLMENT_STATUS,
+  removeExtraInterest,
+  removeInstallmentConfirm,
   voidDeposit,
   type DepositDetailVo,
   type InstallmentVo
@@ -369,10 +387,14 @@ import { formatMoney, statusTagType } from "@/views/fortune/deposit/utils/hook";
 import {
   canCancelDeposit,
   canConfirmInstallment,
+  canDeleteExtra,
+  canDeleteInstallment,
   formatDateTime,
   interestDesc as buildInterestDesc,
   pickBillForEditor,
-  progressPercent
+  progressPercent,
+  removeExtraConfirmText,
+  removeInstallmentConfirmText
 } from "@/views/fortune/deposit/utils/detail";
 import EarlyWithdraw from "@/views/fortune/deposit/deposit-early-withdraw.vue";
 import DepositEdit from "@/views/fortune/deposit/deposit-edit.vue";
@@ -514,6 +536,61 @@ async function doConfirmInstallment() {
     emit("confirmed");
   } catch (error: any) {
     message(error?.msg ?? "确认失败", { type: "error" });
+  }
+}
+
+/** 删除某期已确认的派生流水：二次确认 → 期次回待收、可重新确认 */
+async function onRemoveInstallment(row: InstallmentVo) {
+  const text = removeInstallmentConfirmText(row, formatMoney);
+  try {
+    await ElMessageBox.confirm(text, "删除到账流水", {
+      type: "warning",
+      confirmButtonText: "确定删除",
+      cancelButtonText: "取消"
+    });
+  } catch {
+    return;
+  }
+  try {
+    await removeInstallmentConfirm({
+      bookId: props.bookId,
+      depositId: props.depositId,
+      installmentId: row.installmentId
+    });
+    message("已删除，本期回到待收", { type: "success" });
+    await load();
+    emit("confirmed");
+  } catch (error: any) {
+    message(error?.msg ?? "删除失败", { type: "error" });
+  }
+}
+
+/** 删除一笔额外利息：二次确认 → extra 行与派生流水一并删除 */
+async function onRemoveExtra(row: any) {
+  try {
+    await ElMessageBox.confirm(
+      removeExtraConfirmText(row, formatMoney),
+      "删除额外利息",
+      {
+        type: "warning",
+        confirmButtonText: "确定删除",
+        cancelButtonText: "取消"
+      }
+    );
+  } catch {
+    return;
+  }
+  try {
+    await removeExtraInterest({
+      bookId: props.bookId,
+      depositId: props.depositId,
+      extraId: row.extraId
+    });
+    message("已删除额外利息", { type: "success" });
+    await load();
+    emit("confirmed");
+  } catch (error: any) {
+    message(error?.msg ?? "删除失败", { type: "error" });
   }
 }
 

@@ -13,6 +13,38 @@ export function pickBillForEditor(row: any): any | null {
   return row?.bill ?? null;
 }
 
+/** v1.0.8：仅已确认（有派生利息账单）的期次可删除；待收/作废行不显示删除 */
+export function canDeleteInstallment(row: any): boolean {
+  return !!row?.interestBillId;
+}
+
+/** v1.0.8：额外利息行有派生账单即可删除 */
+export function canDeleteExtra(row: any): boolean {
+  return !!row?.billId;
+}
+
+/** 期次删除二次确认文案：末期带本金时补一句本金流水同删、存单回存续中 */
+export function removeInstallmentConfirmText(
+  row: any,
+  money: (v: number) => string
+): string {
+  const seq = row?.seq ?? "?";
+  const amount = money(row?.actualAmount ?? row?.interestAmount ?? 0);
+  let text = `删除第 ${seq} 期到账流水？删除后本期回到「待收」，累计已收将减少 ¥${amount}，可重新点【确认到账】。`;
+  if (Number(row?.principalAmount) > 0) {
+    text += `\n本金 ¥${money(row.principalAmount)} 的转账流水也会一起删除，存单回到「存续中」。`;
+  }
+  return text;
+}
+
+/** 额外利息删除二次确认文案 */
+export function removeExtraConfirmText(
+  row: any,
+  money: (v: number) => string
+): string {
+  return `删除这笔额外利息 ¥${money(row?.amount ?? 0)}？删除后累计已收将减少 ¥${money(row?.amount ?? 0)}，该笔流水与附件一并删除。`;
+}
+
 /** 后端 LocalDateTime 序列化带 T：统一格式化为 yyyy-MM-dd HH:mm:ss，空值回「-」 */
 export function formatDateTime(value?: string | null): string {
   if (!value) return "-";

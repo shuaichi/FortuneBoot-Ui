@@ -214,6 +214,18 @@ export interface AddExtraInterestCommand {
   remark?: string;
 }
 
+export interface RemoveInstallmentCommand {
+  bookId: number;
+  depositId: number;
+  installmentId: number;
+}
+
+export interface RemoveExtraCommand {
+  bookId: number;
+  depositId: number;
+  extraId: number;
+}
+
 export interface EarlyWithdrawCommand {
   bookId: number;
   depositId: number;
@@ -271,6 +283,14 @@ export const previewSchedule = (command: PreviewScheduleCommand) =>
 
 export const confirmInstallment = (command: ConfirmInstallmentCommand) =>
   http.request("post", `${BASE}/confirmInstallment`, { data: command });
+
+/** 删除某期已确认的派生流水（期次回到待收，可重新确认） */
+export const removeInstallmentConfirm = (command: RemoveInstallmentCommand) =>
+  http.request("post", `${BASE}/removeInstallmentConfirm`, { data: command });
+
+/** 删除一笔额外利息 */
+export const removeExtraInterest = (command: RemoveExtraCommand) =>
+  http.request("post", `${BASE}/removeExtraInterest`, { data: command });
 
 /** 额外利息：multipart（data JSON + files 附件），与账单 addBill 同构 */
 export const addExtraInterest = (formData: FormData) =>
