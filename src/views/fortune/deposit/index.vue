@@ -137,12 +137,19 @@
       :initial="detailInitial"
       @confirmed="onDetailConfirmed"
     />
+    <DepositConfirmDialog
+      v-if="confirmVisible"
+      v-model="confirmVisible"
+      :book-id="searchForm.bookId"
+      :deposit-id="confirmRow?.depositId ?? 0"
+      :row="confirmRow"
+      @confirmed="onConfirmDone"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { ElMessageBox } from "element-plus";
 import PureTable from "@pureadmin/table";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -162,6 +169,7 @@ import type {
 } from "@/api/fortune/deposit";
 import DepositAdd from "@/views/fortune/deposit/deposit-add.vue";
 import DepositDetail from "@/views/fortune/deposit/deposit-detail.vue";
+import DepositConfirmDialog from "@/views/fortune/deposit/deposit-confirm-dialog.vue";
 
 defineOptions({ name: "FortuneDeposit" });
 
@@ -171,6 +179,9 @@ const detailVisible = ref(false);
 const detailBookId = ref<number>(0);
 const detailDepositId = ref<number>(0);
 const detailInitial = ref<DepositDetailVo | null>(null);
+// P1-2：提醒条确认到账走公用弹窗（含确认时间），提前7天同一条路
+const confirmVisible = ref(false);
+const confirmRow = ref<DepositReminderVo | null>(null);
 
 const {
   loading,
@@ -185,7 +196,6 @@ const {
   onSearch,
   handleSizeChange,
   handleCurrentChange,
-  confirm,
   exportHuman,
   exportMachine
 } = useDepositListHook();
@@ -246,24 +256,15 @@ function onAddSuccess(detail: DepositDetailVo) {
   detailVisible.value = true;
 }
 
-async function onConfirm(r: DepositReminderVo) {
-  try {
-    await ElMessageBox.confirm(
-      `${r.depositName} · ${r.reminderTypeDesc} · 利息 ¥${formatMoney(r.interestAmount)}` +
-        (r.principalAmount > 0
-          ? ` + 本金 ¥${formatMoney(r.principalAmount)}`
-          : ""),
-      "确认到账",
-      { type: "warning" }
-    );
-  } catch {
-    return;
-  }
-  await confirm({
-    depositId: r.depositId,
-    installmentId: r.installmentId,
-    bookId: searchForm.bookId
-  });
+/** P1-2：提醒条（含提前7天）点确认到账 → 打开公用确认弹窗，与到期确认同一条路 */
+function onConfirm(r: DepositReminderVo) {
+  confirmRow.value = r;
+  confirmVisible.value = true;
+}
+
+/** 公用弹窗确认成功后刷新列表与提醒 */
+async function onConfirmDone() {
+  await refresh();
 }
 
 function onDetailConfirmed() {

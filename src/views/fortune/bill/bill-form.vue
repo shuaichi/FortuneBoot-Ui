@@ -614,10 +614,6 @@ import { CategoryVo, getEnableCategoryList } from "@/api/fortune/category";
 import { getEnablePayeeList, PayeeVo } from "@/api/fortune/payee";
 import { getEnableTagList, TagVo } from "@/api/fortune/tag";
 import { getEnableMemberList, MemberVo } from "@/api/fortune/member";
-import {
-  getGoodsKeeperOptions,
-  GoodsKeeperOptionVo
-} from "@/api/fortune/goods-keeper";
 import { Plus as PlusIcon } from "@element-plus/icons-vue";
 import { getFileByBillId } from "@/api/fortune/file";
 import dayjs from "dayjs";
@@ -653,6 +649,14 @@ import {
   categoryTreeProps,
   tagTreeProps
 } from "./utils/helper";
+import type { GoodsKeeperOptionVo } from "@/api/fortune/goods-keeper";
+
+/**
+ * 关联归物临时降级开关：后端 FortuneGoodsKeeperRest 尚无 GET /fortune/goods/keeper/{bookId}/options，
+ * 请求会被 SpaForwardController 转发到 index.html → 500 toast（owner 10:57 反馈）。
+ * 关闭时下拉不显示、不请求；后端补 /options 接口后（另立单）改回 true 即可恢复。
+ */
+const GOODS_KEEPER_LINK_ENABLED = false;
 
 const props = defineProps<{
   type: "add" | "edit";
@@ -810,6 +814,7 @@ const categoryOptions = ref<Array<CategoryVo>>([]);
 const payeeOptions = ref<Array<PayeeVo>>();
 const tagOptions = ref<Array<TagVo>>();
 const memberOptions = ref<Array<MemberVo>>();
+// 关联归物选项：临时降级不请求，保留空数组供模板 v-for（恢复开关后由后端 /options 填充）
 const goodsKeeperOptions = ref<Array<GoodsKeeperOptionVo>>([]);
 const fileList = ref([]);
 const financeOrderOptions = ref<Array<OrderOptionVo>>([]);
@@ -879,9 +884,11 @@ const showTagsAndMembers = computed(
 const showPayeeField = computed(
   () => !showMinimalAmountField.value && formData.billType !== 3
 );
-// 关联归物：仅支出(1)/收入(2) 账单可关联，自动叠加其累计成本
+// 关联归物：仅支出(1)/收入(2) 账单可关联；受临时降级开关控制（后端 /options 未实现）
 const showLinkedGoodsKeeper = computed(
-  () => formData.billType === 1 || formData.billType === 2
+  () =>
+    GOODS_KEEPER_LINK_ENABLED &&
+    (formData.billType === 1 || formData.billType === 2)
 );
 const showConfirmControls = computed(
   () => !showMinimalAmountField.value && !isWriteOff.value
@@ -966,16 +973,6 @@ async function initAccountOptions() {
   }
 }
 
-/** 加载当前账本下的归物下拉选项（新增账单-关联归物用） */
-async function loadGoodsKeeperOptions() {
-  try {
-    const res = await getGoodsKeeperOptions(Number(props.bookId));
-    goodsKeeperOptions.value = res.data ?? [];
-  } catch {
-    goodsKeeperOptions.value = [];
-  }
-}
-
 function warnLockedContext() {
   message("单据上下文已锁定，不能切换账本、类型或单据", { type: "warning" });
 }
@@ -1040,8 +1037,7 @@ async function refreshEntryForBookOrType() {
   await Promise.all([
     initAccountOptions(),
     handleCategoryPayeeTagRefresh(),
-    refreshOrderOptions(),
-    loadGoodsKeeperOptions()
+    refreshOrderOptions()
   ]);
 }
 
@@ -1272,9 +1268,8 @@ async function handleOpened() {
     await Promise.all([initAccountOptions(), handleCategoryPayeeTagRefresh()]);
   }
 
-  // 关联归物：编辑时回填已关联的归物，并加载选项
-  formData.goodsKeeperId = (props.row as any)?.goodsKeeperId ?? null;
-  await loadGoodsKeeperOptions();
+  // 关联归物：后端 /options 接口未实现（临时降级），不回填、不请求
+  formData.goodsKeeperId = null;
 }
 
 function handleFile2Blob(file: any) {

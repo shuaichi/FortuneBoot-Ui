@@ -10,11 +10,16 @@
     />
     <el-form :model="form" label-width="100px">
       <el-form-item label="存单名称">
-        <el-input v-model="form.depositName" maxlength="50" />
+        <el-input
+          v-model="form.depositName"
+          data-test="depositName"
+          maxlength="50"
+        />
       </el-form-item>
       <el-form-item label="银行卡">
         <el-select
           v-model="form.bankAccountId"
+          data-test="bankAccountId"
           style="width: 100%"
           :disabled="!clean"
         >
@@ -31,6 +36,7 @@
           <el-form-item label="本金">
             <el-input-number
               v-model="form.principal"
+              data-test="principal"
               :min="0.01"
               :precision="2"
               :disabled="!clean"
@@ -42,6 +48,7 @@
           <el-form-item label="年利率(%)">
             <el-input-number
               v-model="form.annualRate"
+              data-test="annualRate"
               :min="0.0001"
               :max="100"
               :precision="4"
@@ -56,6 +63,7 @@
           <el-form-item label="起存日">
             <el-date-picker
               v-model="form.startDate"
+              data-test="startDate"
               type="date"
               value-format="YYYY-MM-DD"
               :disabled="!clean"
@@ -67,6 +75,7 @@
           <el-form-item label="期限(月)">
             <el-input-number
               v-model="form.termMonths"
+              data-test="termMonths"
               :min="1"
               :max="360"
               :disabled="!clean"
@@ -76,7 +85,11 @@
         </el-col>
       </el-row>
       <el-form-item label="付息方式">
-        <el-radio-group v-model="form.interestType" :disabled="!clean">
+        <el-radio-group
+          v-model="form.interestType"
+          data-test="interestType"
+          :disabled="!clean"
+        >
           <el-radio :value="INTEREST_TYPE.PERIODIC">定期付息</el-radio>
           <el-radio :value="INTEREST_TYPE.MATURITY">到期一次还本付息</el-radio>
         </el-radio-group>
@@ -86,6 +99,7 @@
           <el-form-item label="付息频率">
             <el-select
               v-model="form.payFrequency"
+              data-test="payFrequency"
               :disabled="!clean"
               style="width: 100%"
             >
@@ -102,6 +116,7 @@
           <el-form-item label="付息日">
             <el-input-number
               v-model="form.payDay"
+              data-test="payDay"
               :min="1"
               :max="31"
               :disabled="!clean"
@@ -113,6 +128,7 @@
       <el-form-item label="备注">
         <el-input
           v-model="form.remark"
+          data-test="remark"
           type="textarea"
           :rows="2"
           maxlength="200"
@@ -182,9 +198,8 @@ const payFrequencyOptions = computed(() =>
   }))
 );
 
-watch(visible, async open => {
-  if (!open) return;
-  const d = props.detail;
+/** 用 detail 回填表单（P1-1：挂载即开时也要填，不能等 visible 变化） */
+function fill(d: DepositDetailVo) {
   form.depositName = d.depositName;
   form.bankAccountId = d.bankAccountId;
   form.principal = d.principal;
@@ -195,6 +210,9 @@ watch(visible, async open => {
   form.payFrequency = d.payFrequency;
   form.payDay = d.payDay;
   form.remark = d.remark ?? "";
+}
+
+async function loadBankOptions() {
   try {
     const groupRes = await getDefaultGroupId();
     const res = await getEnableAccountList(groupRes.data);
@@ -202,7 +220,26 @@ watch(visible, async open => {
   } catch {
     // 账户加载失败不影响只改名称/备注
   }
-});
+}
+
+// v-if 挂载即打开时 visible 初值就是 true，必须 immediate 才触发回填
+watch(
+  visible,
+  async open => {
+    if (!open) return;
+    fill(props.detail);
+    void loadBankOptions();
+  },
+  { immediate: true }
+);
+
+// 保存成功后详情刷新（props.detail 变化），重填避免下次打开显示旧值
+watch(
+  () => props.detail,
+  d => {
+    if (visible.value && d) fill(d);
+  }
+);
 
 async function submit() {
   loading.value = true;

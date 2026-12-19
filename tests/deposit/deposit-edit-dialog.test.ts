@@ -44,6 +44,14 @@ const baseDetail = {
   extras: []
 };
 
+/** 把 el-input/el-input-number/el-date-picker/el-select 渲染成原生 input，data-test 由 attrs 透传 */
+const inputStub = defineComponent({
+  props: ["modelValue"],
+  setup(props, { attrs }) {
+    return () => h("input", { value: props.modelValue ?? "", ...attrs });
+  }
+});
+
 function mountEdit(detail: any) {
   return mount(DepositEdit, {
     props: { bookId: 901, detail, modelValue: true },
@@ -61,13 +69,55 @@ function mountEdit(detail: any) {
           setup(props) {
             return () => h("div", { "data-test": "alert" }, props.title);
           }
-        })
+        }),
+        "el-input": inputStub,
+        "el-input-number": inputStub,
+        "el-date-picker": inputStub,
+        "el-select": inputStub,
+        "el-radio-group": inputStub,
+        "el-radio": true,
+        "el-option": true,
+        "el-button": true
       }
     }
   });
 }
 
 describe("编辑存单两档（QG-2）", () => {
+  it("P1-1：挂载即开时所有字段回填 detail 的值（watch immediate）", async () => {
+    const wrapper = mountEdit(baseDetail);
+    await flushPromises();
+    const val = (name: string) =>
+      (wrapper.find(`[data-test="${name}"]`).element as HTMLInputElement).value;
+    expect(val("depositName")).toBe("薛存单");
+    expect(val("principal")).toBe("170000");
+    expect(val("annualRate")).toBe("9");
+    expect(val("startDate")).toBe("2026-12-07");
+    expect(val("termMonths")).toBe("6");
+    expect(val("interestType")).toBe("2");
+    expect(val("payFrequency")).toBe("1");
+    expect(val("payDay")).toBe("10");
+    expect(val("bankAccountId")).toBe("1001");
+    expect(val("remark")).toBe("");
+  });
+
+  it("P1-1：detail 刷新后重填（保存成功再开显示新值）", async () => {
+    const wrapper = mountEdit(baseDetail);
+    await flushPromises();
+    await wrapper.setProps({
+      detail: { ...baseDetail, depositName: "改名后", principal: 100000 }
+    });
+    await flushPromises();
+    expect(
+      (wrapper.find('[data-test="depositName"]').element as HTMLInputElement)
+        .value
+    ).toBe("改名后");
+    expect(
+      (wrapper.find('[data-test="principal"]').element as HTMLInputElement)
+        .value
+    ).toBe("100000");
+  });
+
   it("干净单：无提示、字段可改", async () => {
     const wrapper = mountEdit(baseDetail);
     await flushPromises();

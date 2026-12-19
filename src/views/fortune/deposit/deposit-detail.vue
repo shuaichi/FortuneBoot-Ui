@@ -245,34 +245,15 @@
           <el-button @click="exportMachine">导出 JSON</el-button>
         </div>
 
-        <!-- 确认到账弹窗：时间精确到秒，默认当前 -->
-        <el-dialog v-model="confirmVisible" title="确认到账" width="440">
-          <div v-if="confirmRow" class="mb-4">
-            第 {{ confirmRow.seq }} 期：利息 ¥{{
-              formatMoney(confirmRow.interestAmount)
-            }}
-            <span v-if="confirmRow.principalAmount > 0">
-              + 本金 ¥{{ formatMoney(confirmRow.principalAmount) }}</span
-            >
-          </div>
-          <el-form label-width="100px">
-            <el-form-item label="确认时间">
-              <el-date-picker
-                v-model="confirmForm.confirmDate"
-                type="datetime"
-                placeholder="选择日期时间"
-                value-format="YYYY-MM-DD HH:mm:ss"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-form>
-          <template #footer>
-            <el-button @click="confirmVisible = false">取消</el-button>
-            <el-button type="primary" @click="doConfirmInstallment"
-              >确认到账</el-button
-            >
-          </template>
-        </el-dialog>
+        <!-- 确认到账弹窗（P1-2：与列表提醒条共用同一组件） -->
+        <DepositConfirmDialog
+          v-if="confirmVisible"
+          v-model="confirmVisible"
+          :book-id="props.bookId"
+          :deposit-id="props.depositId"
+          :row="confirmRow"
+          @confirmed="onConfirmDone"
+        />
 
         <!-- 额外利息弹窗：金额/到账时间/到款账户/备注/附件（沿用账单附件组件范式） -->
         <el-dialog v-model="extraVisible" title="记一笔额外利息" width="520">
@@ -371,7 +352,6 @@ import { getEnableAccountList } from "@/api/fortune/account";
 import { getDefaultGroupId } from "@/api/fortune/group";
 import {
   addExtraInterest,
-  confirmInstallment,
   DEPOSIT_STATUS,
   exportDepositHuman,
   exportDepositMachine,
@@ -396,6 +376,7 @@ import {
   removeExtraConfirmText,
   removeInstallmentConfirmText
 } from "@/views/fortune/deposit/utils/detail";
+import DepositConfirmDialog from "@/views/fortune/deposit/deposit-confirm-dialog.vue";
 import EarlyWithdraw from "@/views/fortune/deposit/deposit-early-withdraw.vue";
 import DepositEdit from "@/views/fortune/deposit/deposit-edit.vue";
 import BillForm from "@/views/fortune/bill/bill-form.vue";
@@ -414,12 +395,9 @@ const loading = ref(false);
 const detail = ref<DepositDetailVo | null>(null);
 const extraVisible = ref(false);
 const withdrawVisible = ref(false);
-// 确认到账弹窗（时间到秒）
+// 确认到账弹窗（P1-2：弹窗内容与提交由公用组件负责）
 const confirmVisible = ref(false);
 const confirmRow = ref<InstallmentVo | null>(null);
-const confirmForm = reactive({
-  confirmDate: dayjs().format("YYYY-MM-DD HH:mm:ss")
-});
 // 额外利息弹窗
 const extraForm = reactive({
   amount: 0,
@@ -513,30 +491,16 @@ watch(
   { immediate: true }
 );
 
-/** 打开确认弹窗（时间默认当前到秒，可改） */
+/** 打开确认弹窗（P1-2：内容与提交由公用组件负责，这里只设行+打开） */
 function onConfirmInstallment(row: InstallmentVo) {
   confirmRow.value = row;
-  confirmForm.confirmDate = dayjs().format("YYYY-MM-DD HH:mm:ss");
   confirmVisible.value = true;
 }
 
-async function doConfirmInstallment() {
-  const row = confirmRow.value;
-  if (!row) return;
-  try {
-    await confirmInstallment({
-      bookId: props.bookId,
-      depositId: props.depositId,
-      installmentId: row.installmentId,
-      confirmDate: confirmForm.confirmDate
-    });
-    confirmVisible.value = false;
-    message("确认到账成功", { type: "success" });
-    await load();
-    emit("confirmed");
-  } catch (error: any) {
-    message(error?.msg ?? "确认失败", { type: "error" });
-  }
+/** 公用确认弹窗提交成功后刷新详情并通知父级 */
+async function onConfirmDone() {
+  await load();
+  emit("confirmed");
 }
 
 /** 删除某期已确认的派生流水：二次确认 → 期次回待收、可重新确认 */
