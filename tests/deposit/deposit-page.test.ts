@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   getDepositPage: vi.fn(),
   getDepositReminders: vi.fn(),
-  confirmInstallment: vi.fn(),
   exportDepositHuman: vi.fn(),
   exportDepositMachine: vi.fn()
 }));
@@ -14,7 +13,6 @@ vi.mock("@/api/fortune/deposit", async importOriginal => {
     ...actual,
     getDepositPage: api.getDepositPage,
     getDepositReminders: api.getDepositReminders,
-    confirmInstallment: api.confirmInstallment,
     exportDepositHuman: api.exportDepositHuman,
     exportDepositMachine: api.exportDepositMachine
   };
@@ -78,7 +76,6 @@ beforeEach(() => {
     data: { rows: [goldenList], total: 1 }
   });
   api.getDepositReminders.mockResolvedValue({ data: [goldenReminder] });
-  api.confirmInstallment.mockResolvedValue({ data: {} });
 });
 
 describe("存单列表与提醒 hook", () => {
@@ -108,23 +105,6 @@ describe("存单列表与提醒 hook", () => {
     expect(api.getDepositPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ bookId: 901, status: DEPOSIT_STATUS.MATURED })
     );
-  });
-
-  it("确认到账传 bookId/depositId/installmentId，成功后刷新", async () => {
-    const hook = useDepositListHook();
-    await hook.initBooks();
-    const ok = await hook.confirm({
-      depositId: 1,
-      installmentId: 11,
-      bookId: 901
-    });
-    expect(ok).toBe(true);
-    expect(api.confirmInstallment).toHaveBeenCalledWith({
-      bookId: 901,
-      depositId: 1,
-      installmentId: 11
-    });
-    expect(api.getDepositPage).toHaveBeenCalledTimes(2); // init 拉一次 + confirm 成功后刷新一次
   });
 
   it("双轨导出都带当前 bookId", async () => {

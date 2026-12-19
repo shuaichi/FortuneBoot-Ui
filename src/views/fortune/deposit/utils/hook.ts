@@ -3,7 +3,6 @@ import { message } from "@/utils/message";
 import { getEnableBookList } from "@/api/fortune/book";
 import { getDefaultGroupId } from "@/api/fortune/group";
 import {
-  confirmInstallment,
   DEPOSIT_STATUS,
   DEPOSIT_STATUS_LABELS,
   exportDepositHuman,
@@ -106,28 +105,6 @@ export function useDepositListHook() {
     void refresh();
   }
 
-  /** 确认到账：提醒条与详情共用；成功刷新列表+提醒，失败报错后同样刷新 */
-  async function confirm(item: {
-    depositId: number;
-    installmentId: number;
-    bookId?: number;
-  }): Promise<boolean> {
-    try {
-      await confirmInstallment({
-        bookId: item.bookId ?? searchForm.bookId,
-        depositId: item.depositId,
-        installmentId: item.installmentId
-      });
-      message("确认到账成功", { type: "success" });
-      await refresh();
-      return true;
-    } catch (error: any) {
-      message(error?.msg ?? "确认失败", { type: "error" });
-      await refresh();
-      return false;
-    }
-  }
-
   function exportHuman() {
     if (searchForm.bookId) exportDepositHuman(searchForm.bookId);
   }
@@ -149,7 +126,6 @@ export function useDepositListHook() {
     onSearch,
     handleSizeChange,
     handleCurrentChange,
-    confirm,
     exportHuman,
     exportMachine,
     formatMoney,
