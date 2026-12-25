@@ -13,8 +13,10 @@
       <el-row :gutter="30">
         <re-col :value="12">
           <el-form-item prop="groupId" label="所属分组">
+            <!-- 对齐后端 FortuneAccountService.modify：账户创建后不支持跨分组迁移 -->
             <el-select
               v-model="formData.groupId"
+              :disabled="props.type === 'edit'"
               placeholder="请选择"
               style="width: 100%"
             >
@@ -100,12 +102,20 @@
 
       <el-row :gutter="30">
         <re-col :value="12">
+          <!-- 对齐后端 FortuneAccountModel.loadModifyCommand：PUT /fortune/account/modify 不更新余额，须走独立 balanceAdjust 接口 -->
           <el-form-item prop="balance" label="余额">
             <el-input-number
               v-model="formData.balance"
+              :disabled="props.type === 'edit'"
               :precision="2"
               style="width: 100%"
             />
+            <div
+              v-if="props.type === 'edit'"
+              class="text-xs text-gray-400 mt-1 leading-tight"
+            >
+              修改余额请使用列表操作栏中的「调整余额」
+            </div>
           </el-form-item>
         </re-col>
         <re-col
@@ -198,7 +208,7 @@
         <el-input
           v-model="formData.remark"
           type="textarea"
-          rows="4"
+          :rows="4"
           placeholder="请输入备注"
         />
       </el-form-item>
@@ -261,7 +271,7 @@ const formData = reactive<AddAccountCommand | ModifyAccountCommand>({
 const rules: FormRules = {
   groupId: [{ required: true, message: "所属分组不能为空" }],
   accountName: [{ required: true, message: "账户名称不能为空" }],
-  accountType: [{ required: true, message: "账户名称不能为空" }],
+  accountType: [{ required: true, message: "账户类型不能为空" }],
   currencyCode: [{ required: true, message: "币种不能为空" }],
   canExpense: [{ required: true, message: "支出状态不能为空" }],
   canIncome: [{ required: true, message: "收入状态不能为空" }],
@@ -290,8 +300,9 @@ function handleOpened() {
 }
 
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
-    await formRef.value.validate();
     loading.value = true;
     if (props.type === "add") {
       await addAccountApi(formData);
@@ -301,8 +312,10 @@ async function handleConfirm() {
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }

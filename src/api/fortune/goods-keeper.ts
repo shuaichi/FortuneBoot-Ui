@@ -1,4 +1,5 @@
 import { http } from "@/utils/http";
+import type { FileVo } from "@/api/fortune/file";
 
 export interface GoodsKeeperQuery extends BasePageQuery {
   pageNum?: number;
@@ -12,18 +13,32 @@ export interface GoodsKeeperVo {
   goodsKeeperId: number;
   bookId: number;
   goodsName?: string;
+  categoryId?: number;
   categoryName?: string;
+  tagId?: number;
   tagName?: string;
   price?: number;
   purchaseDate?: string;
+  holdingTime?: number;
   warrantyDate?: string;
+  isOverWarranty?: string;
   useByTimes?: boolean;
-  usageNum?: boolean;
-  statusDesc?: boolean;
-  retiredDate?: boolean;
-  soldPrice?: boolean;
+  useByTimesDesc?: string;
+  usageNum?: number;
+  status?: number;
+  statusDesc?: string;
+  retiredDate?: string;
+  soldPrice?: number;
   remark?: string;
-  dailyAverageCost?: string;
+  hasFile?: boolean;
+  fileList?: Array<FileVo>;
+  dailyAverageCost?: number | string;
+}
+
+export interface GoodsKeeperUsageIncrementVo {
+  goodsKeeperId: number;
+  usageNum: number;
+  dailyAverageCost: number | string;
 }
 
 export interface AddGoodsKeeperCommand {
@@ -70,11 +85,28 @@ export function getGoodsKeeperStatistics(bookId: number) {
   );
 }
 
+export function getGoodsKeeperFilesApi(bookId: number, keeperId: number) {
+  return http.request<ResponseData<Array<FileVo>>>(
+    "get",
+    `/fortune/goods/keeper/${bookId}/${keeperId}/files`
+  );
+}
+
+export function incrementGoodsKeeperUsageApi(
+  bookId: number,
+  goodsKeeperId: number
+) {
+  return http.request<ResponseData<GoodsKeeperUsageIncrementVo>>(
+    "patch",
+    `/fortune/goods/keeper/${bookId}/${goodsKeeperId}/incrementUsage`
+  );
+}
+
 export function addGoodsKeeperApi(data: FormData) {
   return http.request("post", "/fortune/goods/keeper/add", {
     data,
     headers: {
-      "Content-Type": "multipart/form-data" // 必须设置
+      "Content-Type": "multipart/form-data"
     }
   });
 }
@@ -83,7 +115,7 @@ export function modifyGoodsKeeperApi(data: FormData) {
   return http.request("put", "/fortune/goods/keeper/modify", {
     data,
     headers: {
-      "Content-Type": "multipart/form-data" // 必须设置
+      "Content-Type": "multipart/form-data"
     }
   });
 }

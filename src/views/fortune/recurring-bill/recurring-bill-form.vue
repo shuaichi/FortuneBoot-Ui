@@ -172,7 +172,9 @@
             <el-form-item
               :prop="'billRequest.categoryAmountPair.' + index + '.amount'"
               label="金额"
-              :rules="rules[`categoryAmountPair.${index}.amount`]"
+              :rules="[
+                { required: true, message: '金额不能为空', trigger: 'change' }
+              ]"
             >
               <el-input-number
                 v-model="item.amount"
@@ -186,7 +188,9 @@
             <el-form-item
               label="分类"
               :prop="'billRequest.categoryAmountPair.' + index + '.categoryId'"
-              :rules="rules[`categoryAmountPair.${index}.categoryId`]"
+              :rules="[
+                { required: true, message: '请选择分类', trigger: 'change' }
+              ]"
             >
               <el-tree-select
                 :key="
@@ -382,7 +386,7 @@
             <el-input
               v-model="formData.billRequest.remark"
               type="textarea"
-              rows="5"
+              ::rows="5"
               placeholder="账单备注"
             />
           </el-form-item>
@@ -392,7 +396,7 @@
             <el-input
               v-model="formData.remark"
               type="textarea"
-              rows="5"
+              :rows="5"
               placeholder="规则备注"
             />
           </el-form-item>
@@ -713,14 +717,14 @@ function insertCategory(index: number) {
 
   // 动态添加新规则
   const newIndex = index + 1;
-  rules[`categoryAmountPair.${newIndex}.categoryId`] = [
+  rules[`billRequest.categoryAmountPair.${newIndex}.categoryId`] = [
     {
       required: true,
       message: "请选择分类",
       trigger: "change"
     }
   ];
-  rules[`categoryAmountPair.${newIndex}.amount`] = [
+  rules[`billRequest.categoryAmountPair.${newIndex}.amount`] = [
     {
       required: true,
       message: "金额不能为空",
@@ -732,23 +736,23 @@ function insertCategory(index: number) {
 function removeCategory(index: number) {
   formData.billRequest.categoryAmountPair.splice(index, 1);
   // 清理对应规则
-  delete rules[`categoryAmountPair.${index}.categoryId`];
-  delete rules[`categoryAmountPair.${index}.amount`];
+  delete rules[`billRequest.categoryAmountPair.${index}.categoryId`];
+  delete rules[`billRequest.categoryAmountPair.${index}.amount`];
 
   // 重新排序后续规则
   formData.billRequest.categoryAmountPair.forEach((_, i) => {
     if (i >= index) {
-      rules[`categoryAmountPair.${i}.categoryId`] =
-        rules[`categoryAmountPair.${i + 1}.categoryId`];
-      rules[`categoryAmountPair.${i}.amount`] =
-        rules[`categoryAmountPair.${i + 1}.amount`];
+      rules[`billRequest.categoryAmountPair.${i}.categoryId`] =
+        rules[`billRequest.categoryAmountPair.${i + 1}.categoryId`];
+      rules[`billRequest.categoryAmountPair.${i}.amount`] =
+        rules[`billRequest.categoryAmountPair.${i + 1}.amount`];
     }
   });
 
   // 删除最后一个多余的规则
   const lastIndex = formData.billRequest.categoryAmountPair.length;
-  delete rules[`categoryAmountPair.${lastIndex}.categoryId`];
-  delete rules[`categoryAmountPair.${lastIndex}.amount`];
+  delete rules[`billRequest.categoryAmountPair.${lastIndex}.categoryId`];
+  delete rules[`billRequest.categoryAmountPair.${lastIndex}.amount`];
 }
 
 async function handleConfirm() {
@@ -758,6 +762,8 @@ async function handleConfirm() {
     // 清理非转账类型的字段
     if (formData.billRequest.billType !== 3) {
       formData.billRequest.toAccountId = null;
+      formData.billRequest.categoryAmountPair =
+        formData.billRequest.categoryAmountPair ?? [];
     } else {
       formData.billRequest.categoryAmountPair = [];
     }
@@ -765,17 +771,18 @@ async function handleConfirm() {
     if (props.type === "add") {
       await addRecurringBillApi(formData);
     } else {
-      formData.lastExecutedTime = null;
-      formData.nextExecutionTime = null;
-      formData.lastRecoveryCheck = null;
+      const editableRecord = formData as Record<string, unknown>;
+      editableRecord.lastExecutedTime = null;
+      editableRecord.nextExecutionTime = null;
+      editableRecord.lastRecoveryCheck = null;
       await modifyRecurringBillApi(formData);
     }
 
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    if (!e.message.includes("validate")) {
+  } catch (e: any) {
+    if (e instanceof Error && !e.message.includes("validate")) {
       message(e.message || "操作失败", { type: "error" });
     }
   } finally {

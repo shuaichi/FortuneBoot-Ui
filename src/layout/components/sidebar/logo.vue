@@ -12,6 +12,7 @@ const { title } = useNav();
 <template>
   <div class="sidebar-logo-container" :class="{ collapses: props.collapse }">
     <transition name="sidebarLogoFade">
+      <!-- 对齐后端 SecurityConfig 静态白名单 /static/**，避免单体 JAR 部署下根路径图片被鉴权拦截 -->
       <router-link
         v-if="props.collapse"
         key="props.collapse"
@@ -19,7 +20,7 @@ const { title } = useNav();
         class="sidebar-logo-link"
         :to="getTopMenu()?.path ?? '/'"
       >
-        <img src="/logo.png" alt="logo" />
+        <img src="/static/logo.png" alt="logo" />
         <span class="sidebar-title">{{ title }}</span>
       </router-link>
       <router-link
@@ -29,7 +30,7 @@ const { title } = useNav();
         class="sidebar-logo-link"
         :to="getTopMenu()?.path ?? '/'"
       >
-        <img src="/logo.png" alt="logo" />
+        <img src="/static/logo.png" alt="logo" />
         <span class="sidebar-title">{{ title }}</span>
       </router-link>
     </transition>

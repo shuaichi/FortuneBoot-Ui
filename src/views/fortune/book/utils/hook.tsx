@@ -1,22 +1,33 @@
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { message } from "@/utils/message";
 import { ElMessageBox } from "element-plus";
 import { usePublicHooks } from "@/views/system/hooks";
 import {
-  BookQuery,
-  BookVo,
+  type BookQuery,
+  type BookVo,
   getFortuneBookPage,
   enableBookApi,
   disableBookApi,
   bookMove2RecycleBinApi,
   setDefaultBookApi
 } from "@/api/fortune/book";
-import { getDefaultGroupId, getEnableGroupList } from "@/api/fortune/group";
+import {
+  getDefaultGroupId,
+  getEnableGroupList,
+  type GroupVo
+} from "@/api/fortune/group";
+import { canGroupActorRole, isGroupOwnerRole } from "@/utils/fortunePerm";
+
+export type BookRowVo = BookVo & {
+  groupName?: string;
+  groupRoleType?: string | number;
+};
 
 export function useHook() {
   const { tagStyle } = usePublicHooks();
   const loading = ref(true);
-  const dataList = ref<BookVo[]>([]);
+  const dataList = ref<BookRowVo[]>([]);
+  const groupList = ref<GroupVo[]>([]);
   const searchForm = reactive<BookQuery>({});
   const defaultBookId = ref<number>();
   const pagination = reactive({
@@ -25,6 +36,13 @@ export function useHook() {
     pageSizes: [10, 20, 50, 100],
     currentPage: 1,
     background: true
+  });
+
+  const canCurrentGroupActor = computed(() => {
+    const currentGroup = groupList.value.find(
+      g => g.groupId === searchForm.groupId
+    );
+    return canGroupActorRole(currentGroup?.roleType);
   });
 
   const columns: TableColumnList = [
@@ -73,16 +91,19 @@ export function useHook() {
       label: "启用状态",
       prop: "enable",
       minWidth: 100,
-      cellRenderer: ({ row, props }) => (
-        <el-tag
-          size={props.size}
-          style={tagStyle.value(row.enable ? 1 : 0)}
-          onClick={() => handleStatusClick(row)}
-          class="cursor-pointer" // 添加点击指针样式
-        >
-          {row.enable ? "启用" : "停用"}
-        </el-tag>
-      )
+      cellRenderer: ({ row, props }) => {
+        const canToggle = isGroupOwnerRole(row.groupRoleType);
+        return (
+          <el-tag
+            size={props.size}
+            style={tagStyle.value(row.enable ? 1 : 0)}
+            onClick={canToggle ? () => handleStatusClick(row) : undefined}
+            class={canToggle ? "cursor-pointer" : ""}
+          >
+            {row.enable ? "启用" : "停用"}
+          </el-tag>
+        );
+      }
     },
     {
       label: "备注",
@@ -102,11 +123,14 @@ export function useHook() {
       getEnableGroupList(),
       getDefaultGroupId()
     ]);
-    if (groupRes.data.length === 0) {
+    groupList.value = groupRes.data ?? [];
+    if (groupList.value.length === 0) {
       message("请先启用或创建分组");
+      loading.value = false;
+      return;
     }
     searchForm.recycleBin = false;
-    searchForm.groupId = defaultGroupRes.data;
+    searchForm.groupId = defaultGroupRes.data || groupList.value[0]?.groupId;
     await onSearch();
   });
 
@@ -116,25 +140,39 @@ export function useHook() {
   }
 
   async function onSearch() {
+    if (!searchForm.groupId) {
+      dataList.value = [];
+      pagination.total = 0;
+      return;
+    }
     try {
       loading.value = true;
-      const { data } = await getFortuneBookPage(searchForm);
-      const group = await getEnableGroupList();
-      if (group.data.length === 0) {
+      const [{ data }, group] = await Promise.all([
+        getFortuneBookPage(searchForm),
+        getEnableGroupList()
+      ]);
+      groupList.value = group.data ?? [];
+      if (groupList.value.length === 0) {
         message("请先启用或创建分组");
       }
       dataList.value = data.rows.map(item => {
+        const matchedGroup = groupList.value.find(
+          g => g.groupId === item.groupId
+        );
         return {
           ...item,
-          groupName: group.data.find(g => g.groupId === item.groupId).groupName
+          groupName: matchedGroup?.groupName,
+          groupRoleType: matchedGroup?.roleType
         };
       });
-      defaultBookId.value = group.data.find(
-        group => group.groupId === searchForm.groupId
-      ).defaultBookId;
+      defaultBookId.value = groupList.value.find(
+        g => g.groupId === searchForm.groupId
+      )?.defaultBookId;
       pagination.total = data.total;
-    } catch (e) {
-      message(e.message || "查询失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "查询失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -146,14 +184,19 @@ export function useHook() {
       await bookMove2RecycleBinApi(row.bookId);
       message(`已将【${row.bookName}】账本移入回收站`, { type: "success" });
       await onSearch();
-    } catch (e) {
-      message(e.message || "删除失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "删除失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
   }
 
-  async function handleStatusClick(row: BookVo) {
+  async function handleStatusClick(row: BookRowVo) {
+    if (!isGroupOwnerRole(row.groupRoleType)) {
+      return;
+    }
     try {
       const action = row.enable ? "停用" : "启用";
       await ElMessageBox.confirm(
@@ -173,8 +216,8 @@ export function useHook() {
       }
       message(`${action}成功`, { type: "success" });
       await onSearch();
-    } catch (error) {
-      console.log("操作取消");
+    } catch {
+      // 用户取消操作
     }
   }
 
@@ -194,10 +237,12 @@ export function useHook() {
     searchForm.bookName = null;
     searchForm.enable = null;
     const res = await getEnableGroupList();
-    if (res.data.length === 0) {
+    groupList.value = res.data ?? [];
+    if (groupList.value.length === 0) {
       message("请先启用或创建分组");
+      return;
     }
-    searchForm.groupId = res.data[0].groupId;
+    searchForm.groupId = groupList.value[0].groupId;
     await onSearch();
   }
 
@@ -207,6 +252,7 @@ export function useHook() {
     loading,
     columns,
     dataList,
+    canCurrentGroupActor,
     pagination,
     tagStyle,
     defaultBookId,

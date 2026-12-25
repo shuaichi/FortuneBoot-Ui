@@ -1,28 +1,28 @@
 import editForm from "../edit-config-form.vue";
 import { message } from "@/utils/message";
 import { addDialog } from "@/components/ReDialog";
-import { type PaginationProps } from "@pureadmin/table";
+import type { PaginationProps } from "@pureadmin/table";
 
 import {
   getConfigListApi,
   getConfigInfoApi,
   updateConfigApi,
   refreshConfigCacheApi,
-  ConfigQuery,
-  ConfigDTO,
-  UpdateConfigRequest
+  type ConfigQuery,
+  type ConfigDTO,
+  type UpdateConfigRequest
 } from "@/api/system/config";
 import { reactive, ref, onMounted, h, toRaw } from "vue";
 import { CommonUtils } from "@/utils/common";
 
 export function useHook() {
-  const pagination: PaginationProps = {
+  const pagination = reactive<PaginationProps>({
     total: 0,
     pageSize: 10,
     pageSizes: [10, 20, 50, 100],
     currentPage: 1,
     background: true
-  };
+  });
 
   const searchFormParams = reactive<ConfigQuery>({
     configKey: undefined,

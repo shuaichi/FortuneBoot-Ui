@@ -161,11 +161,8 @@ export function useHook() {
             });
           })
           .catch(() => {
-            // 失败时恢复状态
+            // 失败时恢复状态（错误提示已由 PureHttp 拦截器统一弹出）
             row.status === 0 ? (row.status = 1) : (row.status = 0);
-            message("修改用户状态失败", {
-              type: "error"
-            });
           })
           .finally(() => {
             switchLoading(index, false);
@@ -188,7 +185,7 @@ export function useHook() {
 
   async function exportAllExcel() {
     CommonUtils.fillPaginationParams(searchFormParams, pagination);
-    exportUserExcelApi(toRaw(searchFormParams), "用户列表.xls");
+    exportUserExcelApi(toRaw(searchFormParams), "用户列表.xlsx");
   }
 
   async function handleAdd(row, done) {
@@ -243,15 +240,17 @@ export function useHook() {
     addDialog({
       title: `${title}用户`,
       props: {
+        // 必须保留 row.avatar：后端 UserApplicationService.updateUser 通过 LambdaUpdateWrapper 显式写回 avatar，漏传会导致编辑后头像被清空为 null
         formInline: {
           userId: row?.userId ?? 0,
+          avatar: row?.avatar ?? undefined,
           username: row?.username ?? "",
           nickname: row?.nickname ?? "",
           phoneNumber: row?.phoneNumber ?? "",
           email: row?.email ?? "",
           password: title == "新增" ? "" : undefined,
           sex: row?.sex ?? undefined,
-          status: row?.status ?? undefined,
+          status: row?.status ?? 1,
           postId: row?.postId ?? undefined,
           roleId: row?.roleId ?? undefined,
           remark: row?.remark ?? ""
@@ -264,7 +263,7 @@ export function useHook() {
       draggable: true,
       fullscreenIcon: true,
       closeOnClickModal: false,
-      contentRenderer: () => h(editForm, { ref: formRef }),
+      contentRenderer: () => h(editForm as any, { ref: formRef }),
       beforeSure: (done, { options }) => {
         const formRuleRef = formRef.value.getFormRuleRef();
         const curData = options.props.formInline as UserRequest;
@@ -295,7 +294,7 @@ export function useHook() {
       },
       width: "30%",
       closeOnClickModal: false,
-      contentRenderer: () => h(passwordForm, { ref: passwordFormRef }),
+      contentRenderer: () => h(passwordForm as any, { ref: passwordFormRef }),
       beforeSure: (done, { options }) => {
         const formRef = passwordFormRef.value.getFormRuleRef();
         const curData = options.props.formInline as PasswordRequest;
@@ -327,7 +326,7 @@ export function useHook() {
           }
         }),
       beforeSure: done => {
-        closeDialog = done;
+        closeDialog = () => done();
         console.log("上传文件");
         uploadFormRef.value.getFormRef().submit();
         // 不在这里调用 done()，等待上传完成后在 onClose 回调中调用

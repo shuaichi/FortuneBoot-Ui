@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { reactive, ref, toRaw } from "vue";
+import { reactive, ref } from "vue";
 import {
   updateCurrentUserPasswordApi,
   ResetPasswordRequest
 } from "@/api/system/user";
 import { FormInstance } from "element-plus";
 import { message } from "@/utils/message";
-
-// const { proxy } = getCurrentInstance();
+import { rsaEncrypt } from "@/utils/crypt";
+import { useUserStoreHook } from "@/store/modules/user";
 
 const user = reactive<ResetPasswordRequest>({
-  oldPassword: undefined,
-  newPassword: undefined,
-  confirmPassword: undefined
+  oldPassword: "",
+  newPassword: "",
+  confirmPassword: ""
 });
 
+const submitting = ref(false);
 const pwdRef = ref<FormInstance>();
 
 const equalToPassword = (rule, value, callback) => {
@@ -42,17 +43,30 @@ const rules = ref({
 });
 
 /** 提交按钮 */
-function submit() {
-  console.log(user);
-  pwdRef.value.validate(valid => {
-    if (valid) {
-      updateCurrentUserPasswordApi(toRaw(user)).then(() => {
-        message("修改成功", {
-          type: "success"
-        });
-      });
-    }
-  });
+async function submit() {
+  if (!pwdRef.value || submitting.value) return;
+  const valid = await pwdRef.value.validate().catch(() => false);
+  if (!valid) return;
+
+  submitting.value = true;
+  try {
+    // 对齐后端 UserApplicationService.updateUserPassword：支持 RSA 加密传输，且改密成功后服务端吊销该用户全部活跃会话，前端需主动清理本地令牌并回跳登录页
+    const [encryptedOldPassword, encryptedNewPassword] = await Promise.all([
+      rsaEncrypt(user.oldPassword),
+      rsaEncrypt(user.newPassword)
+    ]);
+    await updateCurrentUserPasswordApi({
+      oldPassword: encryptedOldPassword,
+      newPassword: encryptedNewPassword,
+      rsaEncrypted: true
+    });
+    message("密码修改成功，请重新登录", {
+      type: "success"
+    });
+    useUserStoreHook().logOut();
+  } finally {
+    submitting.value = false;
+  }
 }
 </script>
 
@@ -83,7 +97,9 @@ function submit() {
       />
     </el-form-item>
     <el-form-item>
-      <el-button type="primary" @click="submit">保存</el-button>
+      <el-button type="primary" :loading="submitting" @click="submit">
+        保存
+      </el-button>
     </el-form-item>
   </el-form>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
-import { getToken } from "@/utils/auth";
+import type { UploadRequestOptions } from "element-plus";
 import { http } from "@/utils/http";
 import { message } from "@/utils/message";
 
@@ -12,43 +12,42 @@ const props = defineProps<{
   onClose?: () => void;
 }>();
 
-/** * 用户导入参数 */
+/** 用户导入参数 */
 const upload = reactive({
-  // 是否显示弹出层（用户导入）
-  open: false,
-  // 弹出层标题（用户导入）
-  title: "",
-  // 是否禁用上传
-  loading: false,
-  // 设置上传的请求头部
-  headers: { Authorization: `Bearer ${getToken().token}` },
-  // 上传的地址
-  url: `${import.meta.env.VITE_APP_BASE_API}/system/users/excel`
+  loading: false
 });
 
-/** 下载模板操作 */
+/** 下载模板操作（后端 CustomExcelUtil.getWriter(true) 输出标准 OOXML .xlsx 格式） */
 function downloadTemplate() {
   http.download(
-    "system/users/excelTemplate",
-    `user_template_${new Date().getTime()}.xls`
+    "/system/users/excelTemplate",
+    `user_template_${new Date().getTime()}.xlsx`
   );
 }
 
-/** 文件上传中处理 */
-const handleFileUploadProgress = () => {
+/**
+ * 统一走 PureHttp 上传请求，确保后端 HTTP 200 下的 ResponseDTO 业务错误码（如空文件、字段超长、重复账号）
+ * 被拦截器准确识别并提示，避免原生 el-upload :action 误报“导入成功”或在失败时永久卡死 loading。
+ */
+async function handleUploadRequest(options: UploadRequestOptions) {
+  const formData = new FormData();
+  formData.append("file", options.file);
   upload.loading = true;
-};
-
-/** 文件上传成功处理 */
-const handleFileSuccess = () => {
-  upload.open = false;
-  upload.loading = false;
-  formRef.value.clearFiles();
-  message("导入成功", { type: "success" });
-  emit("success");
-  // 上传成功后通知父组件关闭弹窗
-  props.onClose?.();
-};
+  try {
+    await http.request<ResponseData<void>>("post", "/system/users/excel", {
+      data: formData,
+      headers: {
+        "Content-Type": "multipart/form-data"
+      }
+    });
+    formRef.value?.clearFiles();
+    message("导入成功", { type: "success" });
+    emit("success");
+    props.onClose?.();
+  } finally {
+    upload.loading = false;
+  }
+}
 
 const formRef = ref();
 
@@ -64,11 +63,9 @@ defineExpose({ getFormRef });
     ref="formRef"
     :limit="1"
     accept=".xlsx,.xls"
-    :headers="upload.headers"
-    :action="upload.url"
+    action="#"
+    :http-request="handleUploadRequest"
     :disabled="upload.loading"
-    :on-progress="handleFileUploadProgress"
-    :on-success="handleFileSuccess"
     :auto-upload="false"
     drag
   >

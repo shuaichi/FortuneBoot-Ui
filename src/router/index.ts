@@ -5,10 +5,10 @@ import { sessionKey } from "@/utils/auth";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import {
-  Router,
+  type Router,
   createRouter,
-  RouteRecordRaw,
-  RouteComponent
+  type RouteRecordRaw,
+  type RouteComponent
 } from "vue-router";
 import {
   ascending,
@@ -22,10 +22,10 @@ import {
   formatFlatteningRoutes
 } from "./utils";
 import { buildHierarchyTree } from "@/utils/tree";
-import { isUrl, openLink, storageSession, isAllEmpty } from "@pureadmin/utils";
+import { openLink, storageSession, isAllEmpty } from "@pureadmin/utils";
 
 import remainingRouter from "./modules/remaining";
-import { TokenDTO } from "@/api/common/login";
+import type { TokenDTO } from "@/api/common/login";
 
 /** 自动导入全部静态路由，无需再手动引入！匹配 src/router/modules 目录（任何嵌套级别）中具有 .ts 扩展名的所有文件，除了 remaining.ts 文件
  * 如何匹配所有文件请看：https://github.com/mrmlnc/fast-glob#basic-syntax
@@ -115,7 +115,7 @@ router.beforeEach((to: ToRouteType, _from, next) => {
     userInfo = JSON.parse(localStorage.getItem(sessionKey))?.currentUser;
   }
   NProgress.start();
-  const externalLink = isUrl(to?.name as string);
+  const externalLink = /^https?:\/\//i.test(String(to?.name ?? ""));
   if (!externalLink) {
     to.matched.some(item => {
       if (!item.meta.title) return "";

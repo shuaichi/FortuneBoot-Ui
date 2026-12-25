@@ -16,7 +16,7 @@ import {
 import { usePublicHooks } from "../../hooks";
 import { addDialog } from "@/components/ReDialog";
 import { reactive, ref, onMounted, h, computed } from "vue";
-import { isAllEmpty } from "@pureadmin/utils";
+import { cloneDeep, isAllEmpty, isUrl } from "@pureadmin/utils";
 import { IconifyIconOnline } from "@/components/ReIcon";
 
 /**
@@ -170,47 +170,22 @@ export function useHook() {
     originalDataList.value = data;
   }
 
-  /**
-   * 测试用例
-   * 1.添加外链跳转菜单
-   * 2.添加iframe菜单  外链+内链
-   * 3.添加目录
-   * 4.添加一级菜单
-   * 5.添加按钮
-   * 6.iframe和外链跳转不允许添加按钮
-   * 7.只允许目录添加子菜单
-   * 8.基于目录 测试以上1~5的步骤
-   * @param row dialog表单数据
-   * @param done
-   */
   async function handleAdd(row, done) {
     await addMenuApi(row).then(() => {
       message(`您新增了菜单:${row.menuName}`, {
         type: "success"
       });
-      // 关闭弹框
       done();
-      // 刷新列表
       onSearch();
     });
   }
 
-  /**
-   * 测试用例
-   * 1.编辑页面/目录/iframe/外链/按钮的数据
-   * 2.更换父级菜单
-   * 3.不允许改变类型(会导致逻辑变复杂，比如改变类型需要考虑子节点)
-   * @param row
-   * @param done
-   */
   async function handleUpdate(row, done) {
     await updateMenuApi(row.id, row).then(() => {
       message(`您更新了菜单:${row.menuName}`, {
         type: "success"
       });
-      // 关闭弹框
       done();
-      // 刷新列表
       onSearch();
     });
   }
@@ -226,9 +201,11 @@ export function useHook() {
       meta = (row as MenuDetailDTO).meta;
     }
 
-    console.log(row);
+    const initialRouterName =
+      row?.menuType === 4
+        ? row?.routerName || (isUrl(row?.path ?? "") ? row.path : "")
+        : (row?.routerName ?? "");
 
-    // TODO 为什么声明一个formInline变量,把变量填充进去，  再给props.formInline 结果就不生效
     addDialog({
       title: `${title}菜单`,
       props: {
@@ -236,7 +213,7 @@ export function useHook() {
           id: row?.id ?? 0,
           parentId: row?.parentId ?? 0,
           menuName: row?.menuName ?? "",
-          routerName: row?.routerName ?? "",
+          routerName: initialRouterName,
           path: row?.path ?? "",
           isButton: row?.isButton,
           permission: row?.permission ?? "",
@@ -250,24 +227,19 @@ export function useHook() {
       draggable: true,
       fullscreenIcon: true,
       closeOnClickModal: false,
-      contentRenderer: () => h(editForm, { ref: formRef }),
+      contentRenderer: () => h(editForm as any, { ref: formRef }),
       beforeSure: (done, { options }) => {
         const FormRef = formRef.value.getRef();
         const curData = options.props.formInline as MenuRequest;
 
-        // 将菜单的数据转换为标准的路由数据
-        transferToStandardRouterData(curData, optionTree);
-
-        console.log(curData);
-
         FormRef.validate(valid => {
           if (valid) {
-            // 表单规则校验通过
+            const payload = cloneDeep(curData);
+            transferToStandardRouterData(payload, optionTree);
             if (title === "新增") {
-              handleAdd(curData, done);
+              handleAdd(payload, done);
             } else {
-              // 实际开发先调用编辑接口，再进行下面操作
-              handleUpdate(curData, done);
+              handleUpdate(payload, done);
             }
           }
         });
@@ -278,7 +250,6 @@ export function useHook() {
   async function handleDelete(row) {
     await deleteMenuApi(row.id).then(() => {
       message(`您删除了${row.menuName}`, { type: "success" });
-      // 刷新列表
       onSearch();
     });
   }

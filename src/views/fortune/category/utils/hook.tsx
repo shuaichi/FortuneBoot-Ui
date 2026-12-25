@@ -12,12 +12,15 @@ import {
 } from "@/api/fortune/category";
 import type { PaginationProps } from "@pureadmin/table";
 import { getBookById } from "@/api/fortune/book";
+import { getGroupByIdApi } from "@/api/fortune/group";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 import { IconifyIconOnline } from "@/components/ReIcon";
 
 const { tagStyle } = usePublicHooks();
 
 export function useHook() {
   const loading = ref(true);
+  const canEdit = ref(true);
   const title = ref<string>(null);
   const dataList = ref([]);
   const searchForm = reactive<CategoryQuery>({});
@@ -35,6 +38,11 @@ export function useHook() {
   }
 
   async function onSearch() {
+    if (!searchForm.bookId || searchForm.bookId <= 0) {
+      dataList.value = [];
+      pagination.total = 0;
+      return;
+    }
     try {
       const [data, book] = await Promise.all([
         getCategoryPageApi(searchForm),
@@ -43,8 +51,16 @@ export function useHook() {
       dataList.value = data.data.rows;
       title.value = book.data.bookName;
       pagination.total = data.data.total;
-    } catch (e) {
-      message(e.message || "查询失败", { type: "error" });
+      if (book.data?.groupId) {
+        const groupRes = await getGroupByIdApi(book.data.groupId).catch(
+          () => null
+        );
+        canEdit.value = canGroupActorRole(groupRes?.data?.roleType);
+      }
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "查询失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -63,6 +79,7 @@ export function useHook() {
   }
 
   async function handleStatusClick(row: CategoryVo) {
+    if (!canEdit.value) return;
     try {
       const action = row.enable ? "停用" : "启用";
       await ElMessageBox.confirm(
@@ -92,8 +109,10 @@ export function useHook() {
       await moveCategory2RecycleBinApi(row.bookId, row.categoryId);
       message(`已将【${row.categoryName}】移入回收站`, { type: "success" });
       await onSearch();
-    } catch (e) {
-      message(e.message || "移入回收站失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "移入回收站失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -127,8 +146,8 @@ export function useHook() {
         <el-tag
           size={props.size}
           style={tagStyle.value(row.enable ? 1 : 0)}
-          onClick={() => handleStatusClick(row)}
-          class="cursor-pointer"
+          onClick={canEdit.value ? () => handleStatusClick(row) : undefined}
+          class={canEdit.value ? "cursor-pointer" : ""}
         >
           {row.enable ? "启用" : "停用"}
         </el-tag>
@@ -155,6 +174,7 @@ export function useHook() {
   return {
     searchForm,
     loading,
+    canEdit,
     title,
     columns,
     dataList,

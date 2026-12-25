@@ -16,7 +16,7 @@ export interface ConfigQuery extends BasePageQuery {
 }
 
 /**
- * ConfigDTO, 配置信息
+ * ConfigDTO, 配置信息（注意：后端 ConfigDTO.isAllowChange 为 Integer 0/1）
  */
 export interface ConfigDTO {
   configId?: string;
@@ -25,7 +25,7 @@ export interface ConfigDTO {
   configOptions?: string[];
   configValue?: string;
   createTime?: Date;
-  isAllowChange?: string;
+  isAllowChange?: number | string | boolean;
   isAllowChangeStr?: string;
   remark?: string;
 }
@@ -37,7 +37,10 @@ export interface configKeyDTO {
   value: string;
   description: string;
   option?: string | null;
-  required: boolean;
+  defaultValue?: string | null;
+  isAllowChange?: boolean;
+  remark?: string | null;
+  required?: boolean;
 }
 
 export interface ConfigRequest {
@@ -47,7 +50,7 @@ export interface ConfigRequest {
   configOptions: string;
   isAllowChange: boolean;
   remark: string;
-  type: string;
+  type?: string;
 }
 /**
  * ConfigUpdateCommand

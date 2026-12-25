@@ -12,22 +12,22 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { CommonUtils } from "@/utils/common";
 import type { PaginationProps } from "@pureadmin/table";
 
-const loginLogStatusMap =
-  useUserStoreHook().dictionaryMap["sysLoginLog.status"];
-
 export function useLoginLogHook() {
+  const getLoginLogStatusMeta = (val: unknown) =>
+    useUserStoreHook().dictionaryMap["sysLoginLog.status"]?.[String(val)];
+
   const defaultSort: Sort = {
     prop: "loginTime",
     order: "descending"
   };
 
-  const pagination: PaginationProps = {
+  const pagination = reactive<PaginationProps>({
     total: 0,
     pageSize: 10,
     pageSizes: [10, 20, 50, 100],
     currentPage: 1,
     background: true
-  };
+  });
 
   const timeRange = ref([]);
 
@@ -87,10 +87,10 @@ export function useLoginLogHook() {
       cellRenderer: ({ row, props }) => (
         <el-tag
           size={props.size}
-          type={loginLogStatusMap[row.status].cssTag}
+          type={getLoginLogStatusMeta(row.status)?.cssTag || "info"}
           effect="plain"
         >
-          {loginLogStatusMap[row.status].label}
+          {getLoginLogStatusMeta(row.status)?.label ?? row.status}
         </el-tag>
       )
     },
@@ -174,7 +174,7 @@ export function useLoginLogHook() {
     CommonUtils.fillPaginationParams(searchFormParams, pagination);
     CommonUtils.fillTimeRangeParams(searchFormParams, timeRange.value);
 
-    exportLoginLogExcelApi(toRaw(searchFormParams), "登录日志.xls");
+    exportLoginLogExcelApi(toRaw(searchFormParams), "登录日志.xlsx");
   }
 
   async function handleDelete(row) {

@@ -15,6 +15,7 @@ import {
 export function useHook() {
   const { tagStyle } = usePublicHooks();
   const loading = ref(false);
+  const canOperate = ref(true);
   const dataList = ref<RecurringBillVo[]>([]);
   const searchForm = reactive<RecurringBillQuery>({});
   const pagination = reactive({
@@ -49,8 +50,8 @@ export function useHook() {
         <el-tag
           size={props.size}
           style={tagStyle.value(row.enable ? 1 : 0)}
-          onClick={() => handleEnableClick(row)}
-          class="cursor-pointer"
+          onClick={canOperate.value ? () => handleEnableClick(row) : undefined}
+          class={canOperate.value ? "cursor-pointer" : ""}
         >
           {row.enable ? "启用" : "停用"}
         </el-tag>
@@ -115,6 +116,11 @@ export function useHook() {
   ];
 
   async function onSearch() {
+    if (!searchForm.bookId) {
+      dataList.value = [];
+      pagination.total = 0;
+      return;
+    }
     try {
       loading.value = true;
       const { data } = await getRecurringBillPageApi(searchForm);
@@ -137,8 +143,10 @@ export function useHook() {
           : null
       }));
       pagination.total = data.total;
-    } catch (e) {
-      message(e.message || "查询失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "查询失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -148,20 +156,23 @@ export function useHook() {
     return dayjs(dateStr).format(template ? template : "YYYY-MM-DD HH:mm:ss");
   }
 
-  async function handleDelete(row) {
+  async function handleDelete(row: RecurringBillVo) {
     try {
       loading.value = true;
       await removeRecurringBillApi(row.bookId, row.ruleId);
-      message(`已删除【${row.title}】周期记账规则`, { type: "success" });
+      message(`已删除【${row.ruleName}】周期记账规则`, { type: "success" });
       await onSearch();
-    } catch (e) {
-      message(e.message || "删除失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "删除失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
   }
 
-  async function handleEnableClick(row) {
+  async function handleEnableClick(row: RecurringBillVo) {
+    if (!canOperate.value) return;
     try {
       const action = row.enable ? "停用" : "启用";
       await ElMessageBox.confirm(
@@ -178,8 +189,8 @@ export function useHook() {
 
       message(`${action}成功`);
       await onSearch();
-    } catch (error) {
-      console.log("操作取消", error);
+    } catch {
+      // 操作取消
     }
   }
 
@@ -206,6 +217,7 @@ export function useHook() {
     dataList,
     columns,
     loading,
+    canOperate,
     pagination,
     billTypeOptions,
     onSearch,

@@ -5,19 +5,20 @@ import {
   enableGroup,
   disableGroup,
   getFortuneGroupPage,
-  GroupQuery,
-  GroupVo,
+  type GroupQuery,
+  type GroupVo,
   removeGroupApi,
   getDefaultGroupId
 } from "@/api/fortune/group";
 import type { PaginationProps } from "@pureadmin/table";
 import { ElMessageBox } from "element-plus";
+import { isGroupOwnerRole } from "@/utils/fortunePerm";
 
 const { tagStyle } = usePublicHooks();
 
 export function useHook() {
   const loading = ref(true);
-  const dataList = ref([]);
+  const dataList = ref<GroupVo[]>([]);
 
   // 状态控制
   const currentRow = ref<GroupVo>();
@@ -56,8 +57,9 @@ export function useHook() {
       message(`您删除了分组名称为${row.groupName}的这条数据`, { type: "info" });
       await onSearch();
     } catch (e) {
-      console.error(e);
-      message((e as Error)?.message || "删除失败", { type: "error" });
+      if (e instanceof Error) {
+        message(e.message || "删除失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -75,7 +77,6 @@ export function useHook() {
     await onSearch();
   }
 
-  // 添加状态切换处理函数
   async function handleStatusChange() {
     if (!currentRow.value) return;
 
@@ -89,16 +90,19 @@ export function useHook() {
       message(`启用状态修改成功`, { type: "success" });
       onSearch();
     } catch (e) {
-      console.error(e);
-      message((e as Error)?.message || "操作失败", { type: "error" });
+      if (e instanceof Error) {
+        message(e.message || "操作失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
       currentRow.value = undefined;
     }
   }
 
-  // 添加点击处理函数
   async function handleStatusClick(row: GroupVo) {
+    if (!isGroupOwnerRole(row.roleType)) {
+      return;
+    }
     currentRow.value = row;
     const isEnable = row.enable;
     const action = isEnable ? "停用" : "启用";
@@ -110,9 +114,8 @@ export function useHook() {
       });
       operationType.value = isEnable ? "disable" : "enable";
       await handleStatusChange();
-    } catch (error) {
+    } catch {
       // 用户点击取消
-      console.log("用户取消操作");
     }
   }
 
@@ -142,16 +145,19 @@ export function useHook() {
       label: "启用状态",
       prop: "enable",
       minWidth: 100,
-      cellRenderer: ({ row, props }) => (
-        <el-tag
-          size={props.size}
-          style={tagStyle.value(row.enable ? 1 : 0)}
-          onClick={() => handleStatusClick(row)}
-          class="cursor-pointer" // 添加点击指针样式
-        >
-          {row.enable ? "启用" : "停用"}
-        </el-tag>
-      )
+      cellRenderer: ({ row, props }) => {
+        const canToggle = isGroupOwnerRole(row.roleType);
+        return (
+          <el-tag
+            size={props.size}
+            style={tagStyle.value(row.enable ? 1 : 0)}
+            onClick={canToggle ? () => handleStatusClick(row) : undefined}
+            class={canToggle ? "cursor-pointer" : ""}
+          >
+            {row.enable ? "启用" : "停用"}
+          </el-tag>
+        );
+      }
     },
     {
       label: "备注",

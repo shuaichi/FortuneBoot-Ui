@@ -178,7 +178,7 @@ export function getTagIncomeApi(params: BillReportQuery) {
 }
 
 export function getDisplayConfig() {
-  return http.request<ResponseData<boolean>>(
+  return http.request<ResponseData<string | boolean>>(
     "get",
     "/fortune/include/getDisplayConfig",
     {}

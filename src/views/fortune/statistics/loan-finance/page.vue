@@ -295,14 +295,17 @@ async function onGroupChange() {
     const bookRes = await getEnableBookList(filterForm.groupId);
     bookOptions.value = bookRes.data || [];
     if (bookOptions.value.length === 0) {
+      filterForm.bookId = undefined;
       message("请先启用或创建账本", { type: "warning" });
       return;
     }
     const currentGroup = groupOptions.value.find(
       item => item.groupId === filterForm.groupId
     );
-    filterForm.bookId =
-      currentGroup?.defaultBookId || bookOptions.value[0].bookId;
+    const defaultBookId = currentGroup?.defaultBookId;
+    filterForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+      ? defaultBookId
+      : bookOptions.value[0].bookId;
     await loadData();
   } catch (e) {
     message((e as Error)?.message || "账本查询失败", { type: "error" });

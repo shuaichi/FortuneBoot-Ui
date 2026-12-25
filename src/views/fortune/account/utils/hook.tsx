@@ -275,27 +275,40 @@ export function useHook() {
       getEnableGroupList(),
       getDefaultGroupId()
     ]);
-    if (groupRes.data.length === 0) {
+    groupOptions.value = groupRes.data ?? [];
+    if (groupOptions.value.length === 0) {
       message("请先启用或创建分组");
     }
-    groupOptions.value = groupRes.data;
-    searchForm.groupId = defaultGroupRes.data;
+    searchForm.groupId = groupOptions.value.some(
+      g => g.groupId === defaultGroupRes.data
+    )
+      ? defaultGroupRes.data
+      : groupOptions.value[0]?.groupId;
     searchForm.recycleBin = false;
     searchForm.accountType = 1;
     const currency = await getCurrencyTemplate();
     currencyTemplateOptions.value = currency.data;
-    await onSearch();
+    if (searchForm.groupId) {
+      await onSearch();
+    }
   });
 
   async function onSearch(barRef?: any) {
+    if (!searchForm.groupId) {
+      dataList.value = [];
+      pagination.total = 0;
+      return;
+    }
     try {
       loading.value = true;
       hideColumn(barRef);
       const data = await getFortuneAccountPage(searchForm);
       dataList.value = data.data.rows;
       pagination.total = data.data.total;
-    } catch (e) {
-      message(e.message || "查询失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "查询失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -474,7 +487,7 @@ export function useHook() {
       await onSearch();
     } catch (e) {
       // 用户取消操作不显示错误信息
-      if (e !== "cancel") {
+      if (e !== "cancel" && e instanceof Error) {
         message(e.message || "移入回收站失败", { type: "error" });
       }
     } finally {

@@ -66,7 +66,7 @@
         <el-input
           v-model="formData.remark"
           type="textarea"
-          rows="4"
+          :rows="4"
           placeholder="请输入备注"
         />
       </el-form-item>
@@ -89,6 +89,7 @@ import dayjs from "dayjs";
 import { message } from "@/utils/message";
 
 const loading = ref<boolean>(false);
+const formRef = ref();
 const bookOptions = ref<Array<BookVo>>();
 const formData = reactive<BalanceAdjustCommand>({});
 const props = defineProps<{
@@ -114,19 +115,24 @@ async function handleOpened() {
     getGroupByIdApi(props.row.groupId),
     getEnableBookList(props.row.groupId)
   ]);
-  formData.bookId = group.data.defaultBookId;
-  bookOptions.value = bookRes.data;
+  bookOptions.value = bookRes.data ?? [];
+  const candidateBookId = group.data?.defaultBookId;
+  formData.bookId = bookOptions.value.some(b => b.bookId === candidateBookId)
+    ? candidateBookId
+    : bookOptions.value[0]?.bookId;
 }
 
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
     loading.value = true;
     await balanceAdjustApi(formData);
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    if (!e.message.includes("validate")) {
+  } catch (e: any) {
+    if (e instanceof Error && !e.message.includes("validate")) {
       message(e.message || "操作失败", { type: "error" });
     }
   } finally {

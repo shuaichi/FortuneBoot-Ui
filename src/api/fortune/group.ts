@@ -9,8 +9,11 @@ export interface GroupVo {
   groupId?: number;
   groupName?: string;
   defaultCurrency?: string;
+  roleType?: string | number;
+  roleTypeDesc?: string;
   enable?: boolean;
   defaultBookId?: number;
+  defaultBookName?: string;
   remark?: string;
 }
 
@@ -47,6 +50,7 @@ export interface GroupUserVo {
   groupId?: number;
   username?: string;
   nickname?: string;
+  roleTypeDesc?: string;
   roleTpeDesc?: string;
 }
 
@@ -87,7 +91,7 @@ export function addGroupApi(params: AddGroupCommand) {
     "/fortune/group/add",
     {
       headers: {
-        "Content-Type": "application/json" // 确保设置了正确的内容类型
+        "Content-Type": "application/json"
       },
       data: params
     }
@@ -100,7 +104,7 @@ export function modifyGroupApi(params: ModifyGroupCommand) {
     "/fortune/group/modify",
     {
       headers: {
-        "Content-Type": "application/json" // 确保设置了正确的内容类型
+        "Content-Type": "application/json"
       },
       data: params
     }

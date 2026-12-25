@@ -29,7 +29,9 @@ const {
   resetForm,
   menuTree,
   getMenuTree,
-  handleDelete
+  handleDelete,
+  handleSizeChange,
+  handleCurrentChange
 } = useRole();
 
 const opType = ref<"add" | "update">("add");
@@ -42,8 +44,11 @@ async function openDialog(type: "add" | "update", row?: RoleDTO) {
       const { data } = await getRoleInfoApi(row.roleId);
       row.selectedMenuList = data.selectedMenuList;
     }
-  } catch (e) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
+    return;
   }
   opType.value = type;
   opRow.value = row;
@@ -58,7 +63,7 @@ async function openDialog(type: "add" | "update", row?: RoleDTO) {
       :model="form"
       class="search-form bg-bg_color w-[99/100] pl-8 pt-[12px]"
     >
-      <el-form-item label="角色名称：" prop="name">
+      <el-form-item label="角色名称：" prop="roleName">
         <el-input
           v-model="form.roleName"
           placeholder="请输入角色名称"
@@ -66,7 +71,7 @@ async function openDialog(type: "add" | "update", row?: RoleDTO) {
           class="!w-[200px]"
         />
       </el-form-item>
-      <el-form-item label="角色标识：" prop="code">
+      <el-form-item label="角色标识：" prop="roleKey">
         <el-input
           v-model="form.roleKey"
           placeholder="请输入角色标识"
@@ -127,7 +132,6 @@ async function openDialog(type: "add" | "update", row?: RoleDTO) {
             background: 'var(--el-table-row-hover-bg-color)',
             color: 'var(--el-text-color-primary)'
           }"
-          @selection-change="handleSelectionChange"
           @page-size-change="handleSizeChange"
           @page-current-change="handleCurrentChange"
         >
@@ -205,6 +209,7 @@ async function openDialog(type: "add" | "update", row?: RoleDTO) {
       :type="opType"
       :row="opRow"
       :menu-options="menuTree"
+      @success="onSearch"
     />
   </div>
 </template>

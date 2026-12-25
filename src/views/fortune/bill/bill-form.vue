@@ -1423,16 +1423,16 @@ const isImageByFileName = (fileName: string) => {
 const getFileIcon = file => {
   const ext = file.name.split(".").pop()?.toLowerCase();
   const icons = {
-    pdf: "/file-icons/pdf.png",
-    doc: "/file-icons/word.png",
-    docx: "/file-icons/word.png",
-    xls: "/file-icons/excel.png",
-    xlsx: "/file-icons/excel.png",
-    txt: "/file-icons/txt.png",
-    ppt: "/file-icons/ppt.png",
-    pptx: "/file-icons/ppt.png"
+    pdf: "/static/file-icons/pdf.png",
+    doc: "/static/file-icons/word.png",
+    docx: "/static/file-icons/word.png",
+    xls: "/static/file-icons/excel.png",
+    xlsx: "/static/file-icons/excel.png",
+    txt: "/static/file-icons/txt.png",
+    ppt: "/static/file-icons/ppt.png",
+    pptx: "/static/file-icons/ppt.png"
   };
-  return icons[ext] || "/file-icons/default.svg";
+  return icons[ext] || "/static/file-icons/default.svg";
 };
 
 const fileListDisplay = computed(() => {
@@ -1637,6 +1637,7 @@ async function handleConfirm() {
       typeof e === "object" &&
       "message" in e &&
       typeof (e as { message?: unknown }).message === "string" &&
+      typeof (e as { message?: unknown })?.message === "string" &&
       !(e as { message: string }).message.includes("validate")
     ) {
       message((e as Error).message || "操作失败", { type: "error" });

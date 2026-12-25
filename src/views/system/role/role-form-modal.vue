@@ -2,7 +2,7 @@
 import VDialog from "@/components/VDialog/VDialog.vue";
 import { computed, nextTick, reactive, ref } from "vue";
 import { useUserStoreHook } from "@/store/modules/user";
-import { FormInstance, FormRules } from "element-plus";
+import { ElTree, FormInstance, FormRules } from "element-plus";
 import {
   AddRoleCommand,
   RoleDTO,
@@ -12,6 +12,7 @@ import {
 } from "@/api/system/role";
 import { MenuDTO } from "@/api/system/menu";
 import { message } from "@/utils/message";
+import { hasSuperAdminPermission } from "@/utils/fortunePerm";
 
 interface Props {
   type: "add" | "update";
@@ -33,18 +34,21 @@ const visible = computed({
   }
 });
 
-const formData = reactive<AddRoleCommand | UpdateRoleCommand>({
+const isSuperAdmin = computed(() => hasSuperAdminPermission());
+
+const formData = reactive<AddRoleCommand & { roleId?: number }>({
   roleId: 0,
+  allowRegister: false,
   dataScope: "",
   menuIds: [],
   remark: "",
   roleKey: "",
   roleName: "",
   roleSort: 1,
-  status: ""
+  status: 1
 });
 
-const statusList = useUserStoreHook().dictionaryMap["common.status"];
+const statusList = useUserStoreHook().dictionaryMap["common.status"] || {};
 
 const rules: FormRules = {
   roleName: [
@@ -64,25 +68,32 @@ const rules: FormRules = {
       required: true,
       message: "角色序号不能为空"
     }
+  ],
+  status: [
+    {
+      required: true,
+      message: "角色状态不能为空"
+    }
   ]
 };
 const formRef = ref<FormInstance>();
 function handleOpened() {
-  console.log("opened", props.row);
   if (props.row) {
     Object.assign(formData, props.row);
-    formData.menuIds = props.row.selectedMenuList;
+    formData.allowRegister = Boolean(props.row.allowRegister);
+    formData.menuIds = props.row.selectedMenuList ?? [];
   } else {
-    // 新增模式：手动重置 formData，因为 reactive 对象无法通过 resetFields 恢复到初始值
+    // 新增模式：默认 status=1(正常)、allowRegister=false，对齐后端 SysRoleRest.add @Valid 契约
     Object.assign(formData, {
       roleId: 0,
+      allowRegister: false,
       dataScope: "",
       menuIds: [],
       remark: "",
       roleKey: "",
       roleName: "",
       roleSort: 1,
-      status: ""
+      status: 1
     });
     nextTick(() => formRef.value?.clearValidate());
   }
@@ -93,6 +104,7 @@ const treeRef = ref<InstanceType<typeof ElTree>>();
 const checkStrictly = ref(true);
 
 function handleCheckChange() {
+  if (!treeRef.value) return;
   // 收集选中的节点和半选中的节点（父节点）
   const checkedKeys = treeRef.value.getCheckedKeys(false) as number[];
   const halfCheckedKeys = treeRef.value.getHalfCheckedKeys() as number[];
@@ -105,19 +117,48 @@ async function handleConfirm() {
   const valid = await formRef.value?.validate().catch(() => false);
   if (!valid) return;
 
+  // 后端 RoleApplicationService.checkAllowRegisterPrivilege 限制非超管不得提交 allowRegister=true，
+  // 且 AddRoleCommand 要求 allowRegister(@NotNull) 与 status(@PositiveOrZero String) 合法。
+  const normalizedStatus =
+    formData.status === "" ||
+    formData.status === null ||
+    formData.status === undefined
+      ? "1"
+      : String(formData.status);
+  const normalizedDataScope =
+    formData.dataScope === "" ||
+    formData.dataScope === null ||
+    formData.dataScope === undefined
+      ? undefined
+      : String(formData.dataScope);
+  const payload: AddRoleCommand = {
+    roleName: formData.roleName,
+    roleKey: formData.roleKey,
+    roleSort: formData.roleSort,
+    dataScope: normalizedDataScope,
+    status: normalizedStatus,
+    menuIds: formData.menuIds ?? [],
+    allowRegister: isSuperAdmin.value ? Boolean(formData.allowRegister) : false,
+    remark: formData.remark
+  };
+
   try {
     loading.value = true;
     if (props.type === "add") {
-      await addRoleApi(formData);
+      await addRoleApi(payload);
     } else if (props.type === "update") {
-      await updateRoleApi(formData as UpdateRoleCommand);
+      await updateRoleApi({
+        ...payload,
+        roleId: Number(formData.roleId)
+      } as UpdateRoleCommand);
     }
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    console.error(e);
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }
@@ -146,7 +187,7 @@ async function handleConfirm() {
       <el-form-item prop="roleSort" label="角色顺序" required>
         <el-input-number v-model="formData.roleSort" :min="1" />
       </el-form-item>
-      <el-form-item prop="status" label="角色状态">
+      <el-form-item prop="status" label="角色状态" required>
         <el-radio-group v-model="formData.status">
           <el-radio
             v-for="item in Object.keys(statusList)"
@@ -155,6 +196,9 @@ async function handleConfirm() {
             >{{ statusList[item].label }}</el-radio
           >
         </el-radio-group>
+      </el-form-item>
+      <el-form-item v-if="isSuperAdmin" prop="allowRegister" label="允许注册">
+        <el-switch v-model="formData.allowRegister" />
       </el-form-item>
       <el-form-item label="菜单权限" prop="menuIds">
         <div style="margin-bottom: 10px">

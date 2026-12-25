@@ -9,13 +9,14 @@ import type { UserProfileRequest } from "@/api/system/user";
 const activeTab = ref("userinfo");
 const state = reactive({
   user: {},
-  roleName: {},
+  roleName: "",
   postName: {}
 });
 onMounted(async () => {
   const userRes = await getUserProfileApi();
-  currentUserInfo.value = userRes.data.user;
-  state.user = userRes.data.user;
+  currentUserInfo.value = userRes.data.user ?? {};
+  state.user = userRes.data.user ?? {};
+  state.roleName = userRes.data.roleName ?? "";
 });
 /** 用户名 */
 const currentUserInfo = ref<UserDTO>({});
@@ -27,8 +28,9 @@ const refreshProfile = async (payload?: UserProfileRequest) => {
     return;
   }
   const userRes = await getUserProfileApi();
-  currentUserInfo.value = userRes.data.user;
-  state.user = userRes.data.user;
+  currentUserInfo.value = userRes.data.user ?? {};
+  state.user = userRes.data.user ?? {};
+  state.roleName = userRes.data.roleName ?? "";
 };
 </script>
 <template>
@@ -61,7 +63,7 @@ const refreshProfile = async (payload?: UserProfileRequest) => {
                   currentUserInfo.email
                 }}</el-descriptions-item>
                 <el-descriptions-item label="角色：">
-                  {{ currentUserInfo.roleName }}
+                  {{ currentUserInfo.roleName || state.roleName }}
                 </el-descriptions-item>
               </el-descriptions>
             </el-row>

@@ -11,13 +11,16 @@ import type {
 } from "./types.d";
 import { stringify } from "qs";
 import NProgress from "../progress";
-import { getToken, formatToken } from "@/utils/auth";
+import {
+  getToken,
+  formatToken,
+  removeToken,
+  updateAccessToken
+} from "@/utils/auth";
 import { message } from "../message";
 import { ElMessageBox } from "element-plus";
 import { router } from "@/router";
-import { removeToken } from "@/utils/auth";
 import { downloadByData } from "@pureadmin/utils";
-// console.log("Utils:" + router);
 
 const { VITE_APP_BASE_API } = import.meta.env;
 // 相关配置请参考：www.axios-js.com/zh-cn/docs/#axios-request-config-1
@@ -83,7 +86,10 @@ class PureHttp {
           PureHttp.initConfig.beforeRequestCallback(config);
           return config;
         }
-        /** 请求白名单，放置一些不需要token的接口（通过设置请求白名单，防止token过期后再请求造成的死循环问题） */
+        /**
+         * 请求白名单：对齐后端 SecurityConfig.anonymous()/permitAll() 接口。
+         * 注意：后端 .anonymous() 接口若携带已登录 Authorization 头会直接返回 403，必须在此剥离查询串后精确匹配豁免。
+         */
         const whiteList = [
           "/getApiVersion",
           "/getIcp",
@@ -93,9 +99,11 @@ class PureHttp {
           "/getConfig",
           "/getAllowRegisterRoles",
           "/register",
-          "/getRsaPublicKey"
+          "/getRsaPublicKey",
+          "/checkRepeat"
         ];
-        return whiteList.some(v => config.url?.endsWith(v))
+        const purePath = config.url?.split("?")[0] ?? "";
+        return whiteList.some(v => purePath.endsWith(v))
           ? config
           : new Promise(resolve => {
               const data = getToken();
@@ -125,41 +133,48 @@ class PureHttp {
     const instance = PureHttp.axiosInstance;
     instance.interceptors.response.use(
       async (response: PureHttpResponse) => {
-        let code = undefined;
-        let msg = undefined;
+        // 对齐后端 TokenService.getLoginUser：当剩余有效期进入续期窗口时服务端通过响应头下发新 JWT
+        const renewedAuth =
+          response.headers?.["authorization"] ||
+          response.headers?.["Authorization"];
+        if (typeof renewedAuth === "string" && renewedAuth.trim()) {
+          updateAccessToken(renewedAuth);
+        }
 
-        // 后台返回的二进制流
+        let code: number | undefined = undefined;
+        let msg: string | undefined = undefined;
+
+        // 后台返回的二进制流（兼容 ServletHolderUtil.renderString 输出的 application/json;charset=utf-8）
         if (response.data instanceof Blob) {
-          // 返回二进制流的时候 可能出错  这时候返回的错误是Json格式
-          if (response.data.type === "application/json") {
-            const text = await this.readBlobAsText(response.data);
-            const json = JSON.parse(text);
-            // 提取错误消息中的code和msg
-            code = json.code;
-            msg = json.msg;
+          const blobType = response.data.type?.toLowerCase() ?? "";
+          if (blobType.includes("application/json")) {
+            try {
+              const text = await this.readBlobAsText(response.data);
+              const json = JSON.parse(text);
+              code = json?.code;
+              msg = json?.msg;
+            } catch {
+              code = -1;
+              msg = "下载文件解析失败";
+            }
           } else {
             NProgress.done();
             return response.data;
           }
-          // 正常的返回类型 直接获取code和msg字段
         } else {
-          code = response.data.code;
-          msg = response.data.msg;
+          code = response.data?.code;
+          msg = response.data?.msg;
         }
 
-        // 如果不存在code说明后端格式有问题
-        if (!code) {
+        // 如果不存在 code 说明后端格式有问题（注意 code === 0 为正常成功响应，不能用 !code 误判）
+        if (code === undefined || code === null) {
           msg = "服务器返回数据结构有误";
         }
 
         // 请求返回失败时，有业务错误时，弹出错误提示
-        if (response.data.code !== 0) {
+        if (code !== 0) {
           // token失效时弹出过期提示
-          if (
-            response.data.code === 106 ||
-            response.data.code === 107 ||
-            response.data.code === 108
-          ) {
+          if (code === 106 || code === 107 || code === 108) {
             // 已在登录页则不弹出过期提示
             if (
               router.currentRoute.value.path === "/login" ||
@@ -178,9 +193,11 @@ class PureHttp {
               removeToken();
               router.push("/login");
             });
+            NProgress.done();
+            return Promise.reject(msg);
           } else {
             // 其余情况弹出错误提示框
-            message(msg, { type: "error" });
+            message(msg || "操作失败", { type: "error" });
             NProgress.done();
             return Promise.reject(msg);
           }
@@ -258,12 +275,12 @@ class PureHttp {
         })
         .catch(error => {
           // 某些情况网络失效，此时直接进入error流程，所以在这边也进行拦截
-          if (error.response && error.response.status >= 500) {
+          if (error?.response && error.response.status >= 500) {
             message("网络异常", { type: "error" });
           }
 
           if (
-            error.response &&
+            error?.response &&
             error.response.status >= 400 &&
             error.response.status < 500
           ) {
@@ -315,47 +332,18 @@ class PureHttp {
     url: string,
     fileName: string,
     params?: AxiosRequestConfig
-  ): void {
-    this.get(url, params, {
+  ): Promise<void> {
+    return this.get<unknown, Blob>(url, params, {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       responseType: "blob"
-    }).then((data: Blob) => {
-      downloadByData(data, fileName);
-    });
+    })
+      .then((data: Blob) => {
+        downloadByData(data, fileName);
+      })
+      .catch(() => {
+        // 业务错误与鉴权异常已在响应拦截器中统一弹窗提示，此处吞掉避免未捕获 Promise 告警
+      });
   }
-
-  // .post(url, params, {
-  //   transformRequest: [params => encodeURIParams(params)],
-  //   headers: { "Content-Type": "application/x-www-form-urlencoded" },
-  //   responseType: "blob"
-  // })
-  // .then(async data => {
-  //   const isLogin = await isBlobData(data);
-  //   if (isLogin) {
-  //     const blob = new Blob([data]);
-  //     saveAs(blob, filename);
-  //   } else {
-  //     const resText = await data.text();
-  //     const rspObj = JSON.parse(resText);
-  //     const errMsg =
-  //       errorCode[rspObj.code] || rspObj.msg || errorCode.default;
-  //       message(e.message || "操作失败", { type: "error" });
-  //   }
-  //   downloadLoadingInstance.close();
-  // })
-  // .catch(r => {
-  //   message(e.message || "下载文件出现错误，请联系管理员！", { type: "error" });
-  //   downloadLoadingInstance.close();
-  // });
-
-  // axios
-  //   .get("https://pure-admin.github.io/pure-admin-doc/img/pure.png", {
-  //     responseType: "blob"
-  //   })
-  //   .then(({ data }) => {
-  //     downloadByData(data, "test-data.png");
-  //   });
-  // }
 }
 
 export const http = new PureHttp();

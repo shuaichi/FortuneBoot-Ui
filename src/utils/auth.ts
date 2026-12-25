@@ -2,7 +2,7 @@ import Cookies from "js-cookie";
 import { storageSession } from "@pureadmin/utils";
 import { useUserStoreHook } from "@/store/modules/user";
 import { aesEncrypt, aesDecrypt } from "@/utils/crypt";
-import { TokenDTO } from "@/api/common/login";
+import type { TokenDTO } from "@/api/common/login";
 
 /**
  * 原版前端token实现
@@ -51,6 +51,28 @@ export function setTokenFromBackend(data: TokenDTO): void {
   storageSession().setItem(sessionKey, data);
   // 同时将用户信息存储在localStorage中，以便在不同标签页之间共享
   localStorage.setItem(sessionKey, JSON.stringify(data));
+}
+
+/**
+ * 同步后端滑动续期返回的最新 JWT 字符串（保留现有 currentUser 上下文）
+ */
+export function updateAccessToken(rawHeaderOrToken: string): void {
+  const normalized = rawHeaderOrToken?.replace(/^Bearer\s+/i, "").trim();
+  if (!normalized) {
+    return;
+  }
+  const existing = getToken();
+  if (!existing || existing.token === normalized) {
+    return;
+  }
+  const nextData: TokenDTO = {
+    ...existing,
+    token: normalized
+  };
+  const serialized = JSON.stringify(nextData);
+  Cookies.set(tokenKey, serialized);
+  storageSession().setItem(sessionKey, nextData);
+  localStorage.setItem(sessionKey, serialized);
 }
 
 /** 删除`token`以及key值为`user-info`的session信息和localStorage信息 */

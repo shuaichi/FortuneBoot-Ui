@@ -80,7 +80,7 @@
             <el-input
               v-model="formData.remark"
               type="textarea"
-              rows="6"
+              :rows="6"
               placeholder="请输入备注"
             />
           </el-form-item>
@@ -160,6 +160,8 @@ async function handleOpened() {
   }
 }
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
     loading.value = true;
     if (props.type === "add") {
@@ -171,8 +173,10 @@ async function handleConfirm() {
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }

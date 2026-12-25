@@ -11,13 +11,13 @@ import { CommonUtils } from "@/utils/common";
 import { useUserStoreHook } from "@/store/modules/user";
 
 export function useHook() {
-  const pagination: PaginationProps = {
+  const pagination = reactive<PaginationProps>({
     total: 0,
     pageSize: 10,
     pageSizes: [10, 20, 50, 100],
     currentPage: 1,
     background: true
-  };
+  });
 
   const timeRange = ref([]);
 

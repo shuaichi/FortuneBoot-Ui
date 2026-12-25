@@ -12,6 +12,6 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["tests/finance-order/**/*.test.ts"]
+    include: ["tests/**/*.test.ts"]
   }
 });

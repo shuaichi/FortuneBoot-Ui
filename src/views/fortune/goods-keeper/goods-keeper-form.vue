@@ -19,7 +19,7 @@
               filterable
               placeholder="请选择账本"
               style="width: 100%"
-              @change="handleBookChange"
+              @change="() => handleBookChange(true)"
             >
               <el-option
                 v-for="item in bookOptions"
@@ -50,6 +50,7 @@
             <el-input-number
               v-model="formData.price"
               :precision="2"
+              :min="0"
               :controls="false"
               style="width: 100%"
             />
@@ -69,7 +70,7 @@
       </el-row>
       <el-row :gutter="30">
         <re-col :value="12">
-          <el-form-item prop="categoryId" label="分类">
+          <el-form-item prop="categoryId" label="分类" required>
             <el-tree-select
               v-model="formData.categoryId"
               :data="categoryOptions"
@@ -101,6 +102,7 @@
               style="width: 100%"
               check-strictly
               filterable
+              clearable
               :props="tagTreeProps"
             >
               <template #default="{ data }">
@@ -161,6 +163,7 @@
               filterable
               placeholder="请选择状态"
               style="width: 100%"
+              @change="handleStatusChange"
             >
               <el-option
                 v-for="item in statusOptions"
@@ -185,48 +188,87 @@
         </re-col>
         <re-col :value="12">
           <el-form-item prop="soldPrice" label="出售价格">
-            <el-input
+            <el-input-number
               v-model="formData.soldPrice"
               placeholder="请输入二手出售价格"
               :disabled="formData.status !== 3"
+              :precision="2"
+              :min="0"
+              :controls="false"
+              style="width: 100%"
             />
           </el-form-item>
         </re-col>
       </el-row>
       <el-row :gutter="30">
         <re-col :value="24">
-          <el-form-item prop="remark" label="备注" style="margin-bottom: 0">
+          <el-form-item prop="remark" label="备注">
             <el-input
               v-model="formData.remark"
               type="textarea"
-              rows="6"
+              :rows="4"
               placeholder="请输入备注"
             />
           </el-form-item>
         </re-col>
       </el-row>
+      <el-form-item label="附件" style="margin-bottom: 0">
+        <el-upload
+          multiple
+          :auto-upload="false"
+          list-type="picture"
+          :limit="MAX_FILES_PER_OWNER"
+          :on-exceed="handleFileExceed"
+          :on-change="handleFileChange"
+          :on-remove="handleFileRemove"
+          :file-list="fileListDisplay"
+          :on-preview="handleFilePreview"
+        >
+          <el-icon>
+            <plus-icon />
+          </el-icon>
+        </el-upload>
+      </el-form-item>
     </el-form>
   </v-dialog>
 </template>
 
 <script setup lang="ts">
 import VDialog from "@/components/VDialog/VDialog.vue";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { FormRules } from "element-plus";
+import { Plus as PlusIcon } from "@element-plus/icons-vue";
 import ReCol from "@/components/ReCol";
 import { BookVo, getEnableBookList } from "@/api/fortune/book";
 import {
   addGoodsKeeperApi,
+  getGoodsKeeperFilesApi,
   modifyGoodsKeeperApi,
   AddGoodsKeeperCommand,
   ModifyGoodsKeeperCommand,
   GoodsKeeperVo
 } from "@/api/fortune/goods-keeper";
+import type { FileVo } from "@/api/fortune/file";
 import { CategoryVo, getEnableCategoryList } from "@/api/fortune/category";
 import { getEnableTagList, TagVo } from "@/api/fortune/tag";
 import dayjs from "dayjs";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import { message } from "@/utils/message";
+
+// 对齐后端 FortuneFileService 配额常量：单归物最多 10 个附件，单批总大小不超过 20MB
+const MAX_FILES_PER_OWNER = 10;
+const MAX_BATCH_TOTAL_BYTES = 20 * 1024 * 1024;
+
+interface KeeperUploadItem {
+  uid: string | number;
+  name: string;
+  size?: number;
+  url?: string;
+  raw?: File;
+  status?: "ready" | "uploading" | "success" | "fail";
+  type?: string;
+  isObjectUrl?: boolean;
+}
 
 const props = defineProps<Props>();
 const loading = ref(false);
@@ -249,7 +291,19 @@ const statusOptions = ref([
 const tagOptions = ref<Array<TagVo>>();
 
 const bookOptions = ref<Array<BookVo>>();
-const fileList = ref([]);
+const fileList = ref<KeeperUploadItem[]>([]);
+
+function revokeCreatedObjectUrls(items: KeeperUploadItem[]) {
+  items.forEach(item => {
+    if (item.isObjectUrl && item.url) {
+      URL.revokeObjectURL(item.url);
+    }
+  });
+}
+
+onBeforeUnmount(() => {
+  revokeCreatedObjectUrls(fileList.value);
+});
 
 onMounted(async () => {
   formData.bookId = props.bookId;
@@ -257,7 +311,9 @@ onMounted(async () => {
   formData.purchaseDate = dayjs(new Date()).format("YYYY-MM-DD");
   const book = await getEnableBookList(props.groupId);
   bookOptions.value = book.data;
-  await handleBookChange();
+  if (formData.bookId) {
+    await handleBookChange();
+  }
 });
 
 interface Props {
@@ -291,9 +347,26 @@ const categoryTreeProps = {
   children: "children"
 };
 
-const formData = reactive<AddGoodsKeeperCommand | ModifyGoodsKeeperCommand>({});
+const formData = reactive<AddGoodsKeeperCommand | ModifyGoodsKeeperCommand>({
+  useByTimes: false,
+  status: 1
+});
 
-async function handleBookChange() {
+function handleStatusChange(val: number) {
+  if (val === 1) {
+    formData.retiredDate = undefined;
+    formData.soldPrice = undefined;
+  } else if (val !== 3) {
+    formData.soldPrice = undefined;
+  }
+}
+
+async function handleBookChange(resetSelection = false) {
+  if (!formData.bookId) return;
+  if (resetSelection) {
+    formData.categoryId = undefined;
+    formData.tagId = undefined;
+  }
   const [categoryRes, tagRes] = await Promise.all([
     getEnableCategoryList(formData.bookId, 1),
     getEnableTagList(formData.bookId, 1)
@@ -302,35 +375,204 @@ async function handleBookChange() {
   tagOptions.value = tagRes.data;
 }
 
-function handleOpened() {
+function handleFile2Blob(file: FileVo): Blob {
+  const byteCharacters = atob(file.fileData);
+  const bytes = new Uint8Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) {
+    bytes[i] = byteCharacters.charCodeAt(i);
+  }
+  return new Blob([bytes.buffer], { type: file.contentType });
+}
+
+function isImageByFileName(fileName = ""): boolean {
+  const imageExtensions = [
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".bmp",
+    ".webp",
+    ".svg",
+    ".tiff",
+    ".ico",
+    ".heif",
+    ".heic"
+  ];
+  const lower = fileName.toLowerCase();
+  return imageExtensions.some(ext => lower.endsWith(ext));
+}
+
+function getFileIcon(fileName = ""): string {
+  const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
+  const icons: Record<string, string> = {
+    pdf: "/static/file-icons/pdf.png",
+    doc: "/static/file-icons/word.png",
+    docx: "/static/file-icons/word.png",
+    xls: "/static/file-icons/excel.png",
+    xlsx: "/static/file-icons/excel.png",
+    txt: "/static/file-icons/txt.png",
+    ppt: "/static/file-icons/ppt.png",
+    pptx: "/static/file-icons/ppt.png"
+  };
+  return icons[ext] || "/static/file-icons/default.svg";
+}
+
+const fileListDisplay = computed(() =>
+  fileList.value.map(file => ({
+    uid: Number(file.uid) || Date.now(),
+    name: file.name,
+    url: isImageByFileName(file.name) ? file.url : getFileIcon(file.name),
+    status: file.status || "success"
+  }))
+);
+
+function handleFileExceed() {
+  message(`单个归物最多上传 ${MAX_FILES_PER_OWNER} 个附件`, {
+    type: "warning"
+  });
+}
+
+function handleFileChange(uploadFile: any) {
+  if (fileList.value.length >= MAX_FILES_PER_OWNER) {
+    handleFileExceed();
+    return;
+  }
+  const rawFile: File | undefined = uploadFile.raw;
+  const currentBytes = fileList.value.reduce(
+    (sum, item) => sum + (item.size ?? item.raw?.size ?? 0),
+    0
+  );
+  const nextBytes = currentBytes + (rawFile?.size ?? uploadFile.size ?? 0);
+  if (nextBytes > MAX_BATCH_TOTAL_BYTES) {
+    message("附件总大小不能超过 20MB", { type: "warning" });
+    return;
+  }
+  const previewUrl =
+    uploadFile.url || (rawFile ? URL.createObjectURL(rawFile) : undefined);
+  fileList.value.push({
+    uid: uploadFile.uid,
+    name: uploadFile.name,
+    size: rawFile?.size ?? uploadFile.size,
+    url: previewUrl,
+    raw: rawFile,
+    status: "success",
+    type: rawFile?.type,
+    isObjectUrl: !uploadFile.url && Boolean(rawFile)
+  });
+}
+
+function handleFileRemove(file: any) {
+  const index = fileList.value.findIndex(
+    f => String(f.uid) === String(file.uid) || f.name === file.name
+  );
+  if (index !== -1) {
+    const [removed] = fileList.value.splice(index, 1);
+    revokeCreatedObjectUrls([removed]);
+  }
+}
+
+function handleFilePreview(file: any) {
+  const target = fileList.value.find(
+    f => String(f.uid) === String(file.uid) || f.name === file.name
+  );
+  if (!target?.url) return;
+  if (isImageByFileName(target.name)) {
+    window.open(target.url, "_blank");
+  } else {
+    const a = document.createElement("a");
+    a.href = target.url;
+    a.download = target.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+}
+
+async function handleOpened() {
+  revokeCreatedObjectUrls(fileList.value);
+  fileList.value = [];
   if (props.row) {
     Object.assign(formData, props.row);
+    if (formData.bookId) {
+      await handleBookChange();
+    }
+    // 后端 FortuneGoodsKeeperService.modify 采用全量替换附件契约（phyRemoveByGoodsKeeperId + batchAddForGoodsKeeper），
+    // 编辑打开时必须拉取并回填存量附件，否则未改动附件直接保存会清空移动端或历史已上传附件。
+    if (props.row.bookId && props.row.goodsKeeperId) {
+      try {
+        const fileRes = await getGoodsKeeperFilesApi(
+          props.row.bookId,
+          props.row.goodsKeeperId
+        );
+        fileList.value = (fileRes.data ?? []).map(file => {
+          const blob = handleFile2Blob(file);
+          return {
+            uid: file.fileId,
+            name: file.originalName,
+            size: file.size,
+            url: URL.createObjectURL(blob),
+            raw: new File([blob], file.originalName, {
+              type: file.contentType
+            }),
+            status: "success",
+            type: file.contentType,
+            isObjectUrl: true
+          };
+        });
+      } catch (e: any) {
+        console.error(e);
+        message(e?.message || "加载归物附件失败", { type: "warning" });
+      }
+    }
   } else {
     formRef.value?.resetFields();
+    formData.bookId = props.bookId;
+    formData.status = 1;
+    formData.useByTimes = false;
+    formData.usageNum = 0;
+    formData.retiredDate = undefined;
+    formData.soldPrice = undefined;
+    formData.purchaseDate = dayjs(new Date()).format("YYYY-MM-DD");
   }
 }
 
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
-    await formRef.value.validate();
+    const totalBytes = fileList.value.reduce(
+      (sum, f) => sum + (f.size ?? f.raw?.size ?? 0),
+      0
+    );
+    if (fileList.value.length > MAX_FILES_PER_OWNER) {
+      handleFileExceed();
+      return;
+    }
+    if (totalBytes > MAX_BATCH_TOTAL_BYTES) {
+      message("附件总大小不能超过 20MB", { type: "warning" });
+      return;
+    }
     loading.value = true;
+    const submitData: AddGoodsKeeperCommand | ModifyGoodsKeeperCommand = {
+      ...formData,
+      retiredDate: formData.status === 1 ? undefined : formData.retiredDate,
+      soldPrice: formData.status === 3 ? formData.soldPrice : undefined,
+      usageNum: formData.useByTimes ? formData.usageNum : undefined
+    };
     const formDataObj = new FormData();
     formDataObj.append(
       "data",
-      new Blob([JSON.stringify({ ...formData })], {
+      new Blob([JSON.stringify(submitData)], {
         type: "application/json"
       })
     );
-    // 处理文件列表
     if (fileList.value.length !== 0) {
-      // 2. 处理文件列表（正确格式）
       fileList.value.forEach(file => {
-        // 确保上传的是原始文件对象
-        console.log("file ===== ", file);
-        formDataObj.append(`files`, file.raw);
+        if (file.raw) {
+          formDataObj.append("files", file.raw);
+        }
       });
     }
-    console.log(formDataObj);
     switch (props.type) {
       case "add":
         await addGoodsKeeperApi(formDataObj);
@@ -343,11 +585,9 @@ async function handleConfirm() {
     }
     message("操作成功", { type: "success" });
     visible.value = false;
-    console.log(visible.value);
     emits("success");
-  } catch (e) {
-    console.error(e);
-    if (!e.message.includes("validate")) {
+  } catch (e: unknown) {
+    if (e instanceof Error) {
       message(e.message || "操作失败", { type: "error" });
     }
   } finally {

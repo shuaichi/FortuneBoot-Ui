@@ -7,8 +7,8 @@ import { RoleDTO } from "@/api/system/role";
 import { useUserStoreHook } from "@/store/modules/user";
 
 interface FormProps {
-  formInline: UserRequest;
-  roleOptions: RoleDTO[];
+  formInline?: UserRequest;
+  roleOptions?: RoleDTO[];
 }
 
 const props = withDefaults(defineProps<FormProps>(), {
@@ -68,8 +68,8 @@ defineExpose({ getFormRuleRef });
       <re-col :value="12">
         <el-form-item label="角色" prop="roleId">
           <el-select
-            class="w-full"
             v-model="newFormInline.roleId"
+            class="w-full"
             placeholder="请选择角色"
             clearable
           >
@@ -83,7 +83,7 @@ defineExpose({ getFormRuleRef });
           </el-select>
         </el-form-item>
       </re-col>
-      <re-col :value="12" v-if="newFormInline.password !== undefined">
+      <re-col v-if="newFormInline.password !== undefined" :value="12">
         <el-form-item label="密码" prop="password">
           <el-input
             v-model="newFormInline.password"
@@ -113,8 +113,8 @@ defineExpose({ getFormRuleRef });
       <re-col :value="12">
         <el-form-item label="性别" prop="sex">
           <el-select
-            class="w-full"
             v-model="newFormInline.sex"
+            class="w-full"
             placeholder="请选择性别"
             clearable
           >
@@ -144,8 +144,10 @@ defineExpose({ getFormRuleRef });
           <el-input
             v-model="newFormInline.remark"
             clearable
+            maxlength="512"
+            show-word-limit
             placeholder="请输入备注内容"
-            rows="6"
+            :rows="6"
             type="textarea"
           />
         </el-form-item>

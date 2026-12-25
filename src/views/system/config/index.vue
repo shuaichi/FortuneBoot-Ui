@@ -13,7 +13,7 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { deleteSystemConfig } from "@/api/system/config";
 
 import AddConfigForm from "@/views/system/config/add-config-form.vue";
-import { message } from "@/utils/message"; // 引入新增弹窗组件
+import { message } from "@/utils/message";
 
 defineOptions({
   name: "SystemConfig"
@@ -52,8 +52,13 @@ const handleDelete = async (row: any) => {
     await deleteSystemConfig(row.configId);
     message("操作成功", { type: "success" });
     await getList();
-  } catch (err) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (err: any) {
+    if (err === "cancel" || err === "close") {
+      return;
+    }
+    if (err instanceof Error) {
+      message(err.message || "操作失败", { type: "error" });
+    }
   }
 };
 </script>
@@ -117,7 +122,7 @@ const handleDelete = async (row: any) => {
     </el-form>
 
     <!-- 表格区域 -->
-    <PureTableBar title="通知列表" :columns="columns" @refresh="onSearch">
+    <PureTableBar title="参数列表" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
           type="primary"

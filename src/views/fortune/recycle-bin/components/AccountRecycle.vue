@@ -85,22 +85,25 @@
         >
           <!-- 操作列 -->
           <template #operation="{ row }">
-            <el-popconfirm
-              :title="`确认恢复【${row.accountName}】账户吗？`"
-              @confirm="handlePutBack(row)"
-            >
-              <template #reference>
-                <el-button link type="primary">恢复</el-button>
-              </template>
-            </el-popconfirm>
-            <el-popconfirm
-              :title="`确认删除【${row.accountName}】账户吗？数据一旦删除，将不可恢复！`"
-              @confirm="handleRemove(row)"
-            >
-              <template #reference>
-                <el-button link type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
+            <template v-if="canManageRecycle">
+              <el-popconfirm
+                :title="`确认恢复【${row.accountName}】账户吗？`"
+                @confirm="handlePutBack(row)"
+              >
+                <template #reference>
+                  <el-button link type="primary">恢复</el-button>
+                </template>
+              </el-popconfirm>
+              <el-popconfirm
+                :title="`确认删除【${row.accountName}】账户吗？数据一旦删除，将不可恢复！`"
+                @confirm="handleRemove(row)"
+              >
+                <template #reference>
+                  <el-button link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+            <span v-else class="text-xs text-gray-400">只读</span>
           </template>
         </pure-table>
       </template>
@@ -112,7 +115,8 @@ import PureTableBar from "@/components/RePureTableBar/src/bar";
 import Search from "@iconify-icons/ep/search";
 import PureTable from "@pureadmin/table";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import { computed, onBeforeUnmount, onMounted, reactive, ref, h } from "vue";
+import { computed, onMounted, reactive, ref, watch, h } from "vue";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import { getAccountIcon } from "@/utils/accountIcon";
 import {
@@ -222,6 +226,13 @@ const columns: TableColumnList = [
   }
 ];
 
+const canManageRecycle = computed(() => {
+  const currentGroup = groupOptions.value?.find(
+    g => g.groupId === searchForm.groupId
+  );
+  return canGroupActorRole(currentGroup?.roleType);
+});
+
 const { expanded, width, isVisible } = useResponsiveForm();
 
 onMounted(async () => {
@@ -229,26 +240,41 @@ onMounted(async () => {
     getEnableGroupList(),
     getDefaultGroupId()
   ]);
-  groupOptions.value = groupRes.data;
-  if (groupRes.data.length === 0) {
+  groupOptions.value = groupRes.data ?? [];
+  if (groupOptions.value.length === 0) {
     message("请先启用或创建分组");
     return;
   }
-  defaultGroup.value = defaultGroupId.data
+  defaultGroup.value = groupOptions.value.some(
+    g => g.groupId === defaultGroupId.data
+  )
     ? defaultGroupId.data
     : groupOptions.value[0].groupId;
   searchForm.groupId = defaultGroup.value;
-  await onSearch();
 });
 
+watch(
+  () => searchForm.groupId,
+  async () => {
+    await onSearch();
+  }
+);
+
 async function onSearch() {
+  if (!searchForm.groupId) {
+    dataList.value = [];
+    pagination.total = 0;
+    return;
+  }
   try {
     loading.value = true;
     const accountRes = await getFortuneAccountPage(searchForm);
     dataList.value = accountRes.data.rows;
     pagination.total = accountRes.data.total;
-  } catch (e) {
-    message(e.message || "查询失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "查询失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }
@@ -278,8 +304,10 @@ async function handlePutBack(row: AccountVo) {
     await accountPutBackApi(row.groupId, row.accountId);
     message("恢复成功");
     await onSearch();
-  } catch (e: any) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   }
 }
 
@@ -288,8 +316,10 @@ async function handleRemove(row: AccountVo) {
     await accountRemoveApi(row.groupId, row.accountId);
     message("删除成功");
     await onSearch();
-  } catch (e: any) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   }
 }
 </script>

@@ -388,6 +388,12 @@ export function useHook() {
   ];
 
   async function onSearch(sort?: Sort) {
+    if (!searchForm.bookId) {
+      dataList.value = [];
+      pagination.total = 0;
+      billStatistics.value = undefined;
+      return;
+    }
     try {
       loading.value = true;
       // 只有当 sort 参数存在（非 undefined）时，才处理排序逻辑
@@ -433,8 +439,10 @@ export function useHook() {
       pagination.total = data.total;
       const statisticsRes = await getBillStatistics(params);
       billStatistics.value = statisticsRes.data;
-    } catch (e) {
-      message(e.message || "查询失败", { type: "error" });
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        message(e.message || "查询失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -485,7 +493,7 @@ export function useHook() {
       await onSearch();
     } catch (e) {
       // 用户取消删除时不显示错误消息
-      if (e !== "cancel") {
+      if (e !== "cancel" && e instanceof Error) {
         message(e.message || "删除失败", { type: "error" });
       }
     } finally {
@@ -569,23 +577,39 @@ export function useHook() {
   }
 
   function buildSearchParams() {
-    return {
+    const params = {
       ...searchForm,
       tradeTimeStartTime: searchForm.tradeTimeRange?.[0],
       tradeTimeEndTime: searchForm.tradeTimeRange?.[1]
     };
+    delete params.tradeTimeRange;
+    return params;
   }
 
   async function exportAllExcel() {
+    if (!searchForm.bookId) {
+      message("请先选择账本", { type: "warning" });
+      return;
+    }
     loading.value = true;
-    exportBillExcelApi(buildSearchParams(), "账单.xlsx");
-    loading.value = false;
+    try {
+      await exportBillExcelApi(buildSearchParams(), "账单.xlsx");
+    } finally {
+      loading.value = false;
+    }
   }
 
   async function exportImportableExcel() {
+    if (!searchForm.bookId) {
+      message("请先选择账本", { type: "warning" });
+      return;
+    }
     loading.value = true;
-    exportBillImportExcelApi(buildSearchParams(), "账单_可导入.xlsx");
-    loading.value = false;
+    try {
+      await exportBillImportExcelApi(buildSearchParams(), "账单_可导入.xlsx");
+    } finally {
+      loading.value = false;
+    }
   }
 
   return {

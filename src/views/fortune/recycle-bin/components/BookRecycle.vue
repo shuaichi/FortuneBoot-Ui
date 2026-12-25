@@ -65,6 +65,7 @@
         >
           <template #operation="{ row }">
             <el-popconfirm
+              v-if="canRestore"
               :title="`确认恢复【${row.bookName}】账本吗？`"
               @confirm="handlePutBack(row)"
             >
@@ -73,6 +74,7 @@
               </template>
             </el-popconfirm>
             <el-popconfirm
+              v-if="canPermanentDelete"
               :title="`确认删除【${row.bookName}】账本吗？数据一旦删除，将不可恢复！`"
               @confirm="handleRemove(row)"
             >
@@ -91,7 +93,7 @@ import PureTableBar from "@/components/RePureTableBar/src/bar";
 import Search from "@iconify-icons/ep/search";
 import PureTable from "@pureadmin/table";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import Refresh from "@iconify-icons/ep/refresh";
 import {
   bookPutBackApi,
@@ -106,6 +108,7 @@ import {
   GroupVo
 } from "@/api/fortune/group";
 import { message } from "@/utils/message";
+import { canGroupActorRole, isGroupOwnerRole } from "@/utils/fortunePerm";
 
 const searchForm = reactive<BookQuery>({
   recycleBin: true
@@ -114,6 +117,16 @@ const groupOptions = ref<Array<GroupVo>>();
 const defaultGroup = ref<number>();
 const loading = ref<boolean>(false);
 const dataList = ref<Array<BookVo>>();
+
+const currentGroup = computed(() =>
+  groupOptions.value?.find(g => g.groupId === searchForm.groupId)
+);
+const canRestore = computed(() =>
+  canGroupActorRole(currentGroup.value?.roleType)
+);
+const canPermanentDelete = computed(() =>
+  isGroupOwnerRole(currentGroup.value?.roleType)
+);
 
 const pagination = reactive({
   total: 0,
@@ -171,13 +184,20 @@ onMounted(async () => {
 });
 
 async function onSearch() {
+  if (!searchForm.groupId) {
+    dataList.value = [];
+    pagination.total = 0;
+    return;
+  }
   try {
     loading.value = true;
     const accountRes = await getFortuneBookPage(searchForm);
     dataList.value = accountRes.data.rows;
     pagination.total = accountRes.data.total;
-  } catch (e) {
-    message(e.message || "查询失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "查询失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }
@@ -186,6 +206,7 @@ async function onSearch() {
 async function resetForm() {
   searchForm.groupId = defaultGroup.value;
   searchForm.bookName = null;
+  await onSearch();
 }
 
 function handleSizeChange(pageSize: number) {

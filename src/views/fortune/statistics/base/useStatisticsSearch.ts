@@ -55,12 +55,16 @@ export function useStatisticsSearch(onSearch: () => Promise<void> | void) {
     }
     groupOptions.value = groupRes.data;
     const defaultGroup = await getDefaultGroupId();
-    groupId.value = defaultGroup.data;
+    groupId.value = defaultGroup.data || groupOptions.value[0]?.groupId;
+    if (!groupId.value) return;
     const booksRes = await getEnableBookList(groupId.value);
-    bookOptions.value = booksRes.data;
-    searchForm.bookId = groupOptions.value.find(
-      group => group.groupId === defaultGroup.data
+    bookOptions.value = booksRes.data ?? [];
+    const defaultBookId = groupOptions.value.find(
+      group => group.groupId === groupId.value
     )?.defaultBookId;
+    searchForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+      ? defaultBookId
+      : bookOptions.value[0]?.bookId;
     await loadDimensionOptions();
     await onSearch();
     isInitialized.value = true;
@@ -69,16 +73,22 @@ export function useStatisticsSearch(onSearch: () => Promise<void> | void) {
   watch(
     () => groupId.value,
     async () => {
-      if (!isInitialized.value) return;
+      if (!isInitialized.value || !groupId.value) return;
       const bookRes = await getEnableBookList(groupId.value);
-      if (bookRes.data.length === 0) {
+      bookOptions.value = bookRes.data ?? [];
+      if (bookOptions.value.length === 0) {
+        searchForm.bookId = undefined;
         message("请先启用或创建账本");
         return;
       }
-      bookOptions.value = bookRes.data;
-      searchForm.bookId = groupOptions.value.find(
+      const defaultBookId = groupOptions.value.find(
         group => group.groupId === groupId.value
       )?.defaultBookId;
+      searchForm.bookId = bookOptions.value.some(
+        b => b.bookId === defaultBookId
+      )
+        ? defaultBookId
+        : bookOptions.value[0]?.bookId;
     }
   );
   watch(
@@ -102,10 +112,17 @@ export function useStatisticsSearch(onSearch: () => Promise<void> | void) {
 
   async function resetForm() {
     const defaultGroup = await getDefaultGroupId();
-    groupId.value = defaultGroup.data;
-    searchForm.bookId = groupOptions.value.find(
-      group => group.groupId === defaultGroup.data
+    groupId.value = defaultGroup.data || groupOptions.value[0]?.groupId;
+    if (groupId.value) {
+      const booksRes = await getEnableBookList(groupId.value);
+      bookOptions.value = booksRes.data ?? [];
+    }
+    const defaultBookId = groupOptions.value.find(
+      group => group.groupId === groupId.value
     )?.defaultBookId;
+    searchForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+      ? defaultBookId
+      : bookOptions.value[0]?.bookId;
     searchForm.title = null;
     searchForm.billType = null;
     searchForm.accountIds = [];

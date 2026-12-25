@@ -4,6 +4,7 @@ import type { PaginationProps } from "@pureadmin/table";
 import {
   getFortuneGoodsKeeperPage,
   getGoodsKeeperStatistics,
+  incrementGoodsKeeperUsageApi,
   type GoodsKeeperQuery,
   type goodsKeeperStatistics,
   type GoodsKeeperVo,
@@ -15,10 +16,11 @@ import {
   type GroupVo
 } from "@/api/fortune/group";
 import { type BookVo, getEnableBookList } from "@/api/fortune/book";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 
 export function useHook() {
   const loading = ref(true);
-  const dataList = ref([]);
+  const dataList = ref<GoodsKeeperVo[]>([]);
 
   // 状态控制
   const defaultGroupId = ref<number>();
@@ -31,6 +33,15 @@ export function useHook() {
 
   const goodsKeeperStatistics = ref<goodsKeeperStatistics>();
 
+  const searchForm = reactive<GoodsKeeperQuery>({});
+
+  const canCurrentGroupActor = computed(() => {
+    const currentGroup = groupOptions.value?.find(
+      group => group.groupId === searchForm.groupId
+    );
+    return canGroupActorRole(currentGroup?.roleType);
+  });
+
   onMounted(async () => {
     const [groupRes, defaultGroupRes] = await Promise.all([
       getEnableGroupList(),
@@ -38,16 +49,24 @@ export function useHook() {
     ]);
     if (groupRes.data.length === 0) {
       message("请先启用或创建分组");
+      loading.value = false;
+      return;
     }
     groupOptions.value = groupRes.data;
-    searchForm.groupId = defaultGroupRes.data;
-    console.log(searchForm.groupId);
+    searchForm.groupId = defaultGroupRes.data || groupRes.data[0]?.groupId;
     const booksRes = await getEnableBookList(searchForm.groupId);
-    bookOptions.value = booksRes.data;
-    searchForm.bookId = groupOptions.value.find(
+    bookOptions.value = booksRes.data ?? [];
+    const defaultBookId = groupOptions.value.find(
       group => group.groupId === searchForm.groupId
-    ).defaultBookId;
-    await onSearch();
+    )?.defaultBookId;
+    searchForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+      ? defaultBookId
+      : bookOptions.value[0]?.bookId;
+    if (searchForm.bookId) {
+      await onSearch();
+    } else {
+      loading.value = false;
+    }
   });
 
   const tableTitle = computed(() => {
@@ -63,20 +82,27 @@ export function useHook() {
   });
 
   async function onSearch() {
+    if (!searchForm.bookId) {
+      dataList.value = [];
+      pagination.total = 0;
+      return;
+    }
     loading.value = true;
-    const res = await getFortuneGoodsKeeperPage(searchForm);
-    dataList.value = res.data.rows;
-    pagination.total = res.data.total;
-    const statistics = await getGoodsKeeperStatistics(searchForm.bookId);
-    goodsKeeperStatistics.value = statistics.data;
-    loading.value = false;
+    try {
+      const res = await getFortuneGoodsKeeperPage(searchForm);
+      dataList.value = res.data.rows;
+      pagination.total = res.data.total;
+      const statistics = await getGoodsKeeperStatistics(searchForm.bookId);
+      goodsKeeperStatistics.value = statistics.data;
+    } finally {
+      loading.value = false;
+    }
   }
 
   function resetForm() {
     searchForm.goodsName = "";
   }
 
-  const searchForm = reactive<GoodsKeeperQuery>({});
   const pagination = reactive<PaginationProps>({
     total: 0,
     pageSize: 10,
@@ -85,6 +111,27 @@ export function useHook() {
     background: true
   });
 
+  async function handleIncrementUsageApi(row: GoodsKeeperVo) {
+    try {
+      loading.value = true;
+      const res = await incrementGoodsKeeperUsageApi(
+        row.bookId,
+        row.goodsKeeperId
+      );
+      row.usageNum = res.data.usageNum;
+      row.dailyAverageCost = res.data.dailyAverageCost;
+      const statistics = await getGoodsKeeperStatistics(row.bookId);
+      goodsKeeperStatistics.value = statistics.data;
+      message(`【${row.goodsName}】使用次数已 +1`, { type: "success" });
+    } catch (e) {
+      if (e instanceof Error) {
+        message(e.message || "增加使用次数失败", { type: "error" });
+      }
+    } finally {
+      loading.value = false;
+    }
+  }
+
   async function handleRemoveGoodsKeeperApi(row: GoodsKeeperVo) {
     try {
       loading.value = true;
@@ -92,8 +139,9 @@ export function useHook() {
       message(`您删除了物品名称为${row.goodsName}的这条数据`, { type: "info" });
       await onSearch();
     } catch (e) {
-      console.error(e);
-      message((e as Error)?.message || "删除失败", { type: "error" });
+      if (e instanceof Error) {
+        message(e.message || "删除失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
@@ -116,9 +164,9 @@ export function useHook() {
       opType.value = type;
       opRow.value = row;
       formVisible.value = true;
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      message(e.message || "操作失败", { type: "error" });
+      message(e?.message || "操作失败", { type: "error" });
     }
   }
 
@@ -202,7 +250,7 @@ export function useHook() {
     {
       label: "操作",
       fixed: "right",
-      width: 120,
+      width: 160,
       slot: "operation"
     }
   ];
@@ -214,6 +262,7 @@ export function useHook() {
     columns,
     dataList,
     defaultGroupId,
+    canCurrentGroupActor,
     pagination,
     searchForm,
     formVisible,
@@ -223,6 +272,7 @@ export function useHook() {
     onSearch,
     openFormDialog,
     resetForm,
+    handleIncrementUsageApi,
     handleRemoveGoodsKeeperApi,
     handleSizeChange,
     handleCurrentChange

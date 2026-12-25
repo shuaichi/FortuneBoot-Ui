@@ -3,9 +3,11 @@ import { message } from "@/utils/message";
 import {
   deleteRoleApi,
   getRoleListApi,
+  updateRoleStatusApi,
   type RoleDTO,
   type RoleQuery
 } from "@/api/system/role";
+import { CommonUtils } from "@/utils/common";
 import { getMenuListApi, type MenuDTO } from "@/api/system/menu";
 import { ElMessageBox } from "element-plus";
 import { usePublicHooks } from "../../hooks";
@@ -109,26 +111,26 @@ export function useRole() {
         draggable: true
       }
     )
-      .then(() => {
+      .then(async () => {
         switchLoadMap.value[index] = Object.assign(
           {},
           switchLoadMap.value[index],
-          {
-            loading: true
-          }
+          { loading: true }
         );
-        setTimeout(() => {
-          switchLoadMap.value[index] = Object.assign(
-            {},
-            switchLoadMap.value[index],
-            {
-              loading: false
-            }
-          );
+        try {
+          await updateRoleStatusApi(row.roleId, row.status);
           message(`已${row.status === 0 ? "停用" : "启用"}${row.roleName}`, {
             type: "success"
           });
-        }, 300);
+        } catch {
+          row.status === 0 ? (row.status = 1) : (row.status = 0);
+        } finally {
+          switchLoadMap.value[index] = Object.assign(
+            {},
+            switchLoadMap.value[index],
+            { loading: false }
+          );
+        }
       })
       .catch(() => {
         row.status === 0 ? (row.status = 1) : (row.status = 0);
@@ -142,25 +144,44 @@ export function useRole() {
       message(`您删除了角色名称为${row.roleName}的这条数据`, { type: "info" });
       await onSearch();
     } catch (e) {
-      console.error(e);
-      message((e as Error)?.message || "删除失败", { type: "error" });
+      if (e instanceof Error) {
+        message(e.message || "删除失败", { type: "error" });
+      }
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function getList() {
+    try {
+      loading.value = true;
+      CommonUtils.fillPaginationParams(form, pagination);
+      const { data } = await getRoleListApi(toRaw(form));
+      dataList.value = data.rows;
+      pagination.total = data.total;
+    } catch (e) {
+      if (e instanceof Error) {
+        message(e.message || "操作失败", { type: "error" });
+      }
     } finally {
       loading.value = false;
     }
   }
 
   async function onSearch() {
-    try {
-      loading.value = true;
-      const { data } = await getRoleListApi(toRaw(form));
-      dataList.value = data.rows;
-      pagination.total = data.total;
-    } catch (e) {
-      console.error(e);
-      message(e.message || "操作失败", { type: "error" });
-    } finally {
-      loading.value = false;
-    }
+    pagination.currentPage = 1;
+    await getList();
+  }
+
+  function handleSizeChange(pageSize: number) {
+    pagination.pageSize = pageSize;
+    pagination.currentPage = 1;
+    getList();
+  }
+
+  function handleCurrentChange(currentPage: number) {
+    pagination.currentPage = currentPage;
+    getList();
   }
 
   const resetForm = formEl => {
@@ -171,13 +192,12 @@ export function useRole() {
 
   const menuTree = ref<MenuDTO[]>([]);
 
-  /** 菜单权限 */
+  /** 菜单及按钮权限树：必须包含 is_button=1 节点，否则编辑角色勾选变更时会丢失 sys_role_menu 中的按钮级 @PreAuthorize 权限 */
   async function getMenuTree() {
     if (menuTree.value?.length) {
       return menuTree.value;
     }
-    const { data } = await getMenuListApi({ isButton: false });
-    console.log("menu data", data);
+    const { data } = await getMenuListApi({});
     menuTree.value = toTree(data, "id", "parentId");
     return menuTree.value;
   }
@@ -197,6 +217,8 @@ export function useRole() {
     resetForm,
     menuTree,
     getMenuTree,
-    handleDelete
+    handleDelete,
+    handleSizeChange,
+    handleCurrentChange
   };
 }

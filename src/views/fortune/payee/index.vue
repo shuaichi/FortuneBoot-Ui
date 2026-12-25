@@ -84,6 +84,7 @@
     <PureTableBar title="交易对象列表" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
+          v-if="canEdit"
           type="primary"
           :icon="useRenderIcon(AddFill)"
           @click="openDialog('add')"
@@ -113,6 +114,7 @@
         >
           <template #operation="{ row }">
             <el-button
+              v-if="canEdit"
               class="reset-margin"
               link
               type="primary"
@@ -122,6 +124,7 @@
               编辑
             </el-button>
             <el-popconfirm
+              v-if="canEdit"
               :title="`确认将【${row.payeeName}】移入回收站？`"
               @confirm="handleMove2RecycleBin(row)"
             >
@@ -165,6 +168,7 @@ const bookId = ref<number>();
 
 const {
   loading,
+  canEdit,
   title,
   searchForm,
   pagination,

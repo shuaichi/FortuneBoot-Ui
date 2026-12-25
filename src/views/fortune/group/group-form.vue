@@ -25,9 +25,11 @@
           </el-form-item>
         </re-col>
         <re-col :value="12">
+          <!-- 对齐后端 FortuneGroupService.modify：分组默认币种创建后不支持修改 -->
           <el-form-item prop="defaultCurrency" label="默认币种" required>
             <el-select
               v-model="formData.defaultCurrency"
+              :disabled="props.type !== 'add'"
               placeholder="请选择默认币种"
               style="width: 100%"
               filterable
@@ -95,7 +97,7 @@
             <el-input
               v-model="formData.remark"
               type="textarea"
-              rows="6"
+              :rows="6"
               placeholder="请输入备注"
             />
           </el-form-item>
@@ -126,6 +128,7 @@ import { message } from "@/utils/message";
 
 const props = defineProps<Props>();
 const loading = ref(false);
+const formRef = ref();
 const { switchStyle } = usePublicHooks();
 const bookTemplateOptions = ref();
 const currencyTemplateOptions = ref();
@@ -136,7 +139,7 @@ onMounted(async () => {
   bookTemplateOptions.value = bookTemplate.data;
   const currency = await getCurrencyTemplate();
   currencyTemplateOptions.value = currency.data;
-  if (props.type !== "add") {
+  if (props.type !== "add" && props.row?.groupId) {
     const book = await getBookByGroupId(props.row.groupId);
     bookOptions.value = book.data;
   }
@@ -167,6 +170,7 @@ const formData = reactive<AddGroupCommand | ModifyGroupCommand>({
 watch(
   () => formData.bookTemplate,
   async () => {
+    if (!formData.bookTemplate) return;
     const templateRemark = await getBookTemplateRemarkById(
       formData.bookTemplate
     );
@@ -176,12 +180,12 @@ watch(
 function handleOpened() {
   if (props.row) {
     Object.assign(formData, props.row);
-  } else {
-    //formRef.value?.resetFields();
   }
 }
 
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
     loading.value = true;
     switch (props.type) {
@@ -197,9 +201,10 @@ async function handleConfirm() {
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    console.error(e);
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }

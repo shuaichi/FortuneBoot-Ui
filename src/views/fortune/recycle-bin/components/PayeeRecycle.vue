@@ -81,22 +81,25 @@
           @page-current-change="handleCurrentChange"
         >
           <template #operation="{ row }">
-            <el-popconfirm
-              :title="`确认恢复【${row.payeeName}】交易对象吗？`"
-              @confirm="handlePutBack(row)"
-            >
-              <template #reference>
-                <el-button link type="primary">恢复</el-button>
-              </template>
-            </el-popconfirm>
-            <el-popconfirm
-              :title="`确认删除【${row.payeeName}】交易对象吗？数据一旦删除，将不可恢复！`"
-              @confirm="handleRemove(row)"
-            >
-              <template #reference>
-                <el-button link type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
+            <template v-if="canManageRecycle">
+              <el-popconfirm
+                :title="`确认恢复【${row.payeeName}】交易对象吗？`"
+                @confirm="handlePutBack(row)"
+              >
+                <template #reference>
+                  <el-button link type="primary">恢复</el-button>
+                </template>
+              </el-popconfirm>
+              <el-popconfirm
+                :title="`确认删除【${row.payeeName}】交易对象吗？数据一旦删除，将不可恢复！`"
+                @confirm="handleRemove(row)"
+              >
+                <template #reference>
+                  <el-button link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+            <span v-else class="text-xs text-gray-400">只读</span>
           </template>
         </pure-table>
       </template>
@@ -134,6 +137,7 @@ import {
 import { message } from "@/utils/message";
 import { BookVo, getEnableBookList } from "@/api/fortune/book";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 
 const groupId = ref<number>();
 const defaultGroup = ref<number>();
@@ -186,6 +190,20 @@ const columns: TableColumnList = [
   }
 ];
 
+const canManageRecycle = computed(() => {
+  const currentGroup = groupOptions.value?.find(
+    group => group.groupId === groupId.value
+  );
+  return canGroupActorRole(currentGroup?.roleType);
+});
+
+function resolveValidBookId(books: BookVo[], targetGroupId?: number) {
+  const candidate = groupOptions.value?.find(
+    group => group.groupId === targetGroupId
+  )?.defaultBookId;
+  return books.some(b => b.bookId === candidate) ? candidate : books[0]?.bookId;
+}
+
 const { expanded, width, isVisible } = useResponsiveForm();
 
 onMounted(async () => {
@@ -193,40 +211,47 @@ onMounted(async () => {
     getEnableGroupList(),
     getDefaultGroupId()
   ]);
-  groupOptions.value = groupRes.data;
-  if (groupRes.data.length === 0) {
+  groupOptions.value = groupRes.data ?? [];
+  if (groupOptions.value.length === 0) {
     message("请先启用或创建分组");
     return;
   }
-  defaultGroup.value = defaultGroupId.data
+  defaultGroup.value = groupOptions.value.some(
+    g => g.groupId === defaultGroupId.data
+  )
     ? defaultGroupId.data
     : groupOptions.value[0].groupId;
   groupId.value = defaultGroup.value;
-  const bookRes = await getEnableBookList(groupId.value);
-  if (bookRes.data.length === 0) {
-    message("请先启用或创建账本");
-    return;
-  }
-  bookOptions.value = bookRes.data;
-  defaultBook.value = groupOptions.value.find(
-    group => group.groupId === groupId.value
-  ).defaultBookId;
-  searchForm.bookId = defaultBook.value;
-  await onSearch();
 });
 
 watch(
   () => groupId.value,
-  async () => {
-    const bookRes = await getEnableBookList(groupId.value);
-    if (bookRes.data.length === 0) {
+  async val => {
+    if (!val) {
+      bookOptions.value = [];
+      searchForm.bookId = undefined;
+      dataList.value = [];
+      pagination.total = 0;
+      return;
+    }
+    const bookRes = await getEnableBookList(val);
+    bookOptions.value = bookRes.data ?? [];
+    if (bookOptions.value.length === 0) {
+      searchForm.bookId = undefined;
+      dataList.value = [];
+      pagination.total = 0;
       message("请先启用或创建账本");
       return;
     }
-    bookOptions.value = bookRes.data;
-    searchForm.bookId = groupOptions.value.find(
-      group => group.groupId === groupId.value
-    ).defaultBookId;
+    const resolvedBookId = resolveValidBookId(bookOptions.value, val);
+    if (val === defaultGroup.value && !defaultBook.value) {
+      defaultBook.value = resolvedBookId;
+    }
+    if (searchForm.bookId === resolvedBookId) {
+      await onSearch();
+    } else {
+      searchForm.bookId = resolvedBookId;
+    }
   }
 );
 watch(
@@ -237,13 +262,20 @@ watch(
 );
 
 async function onSearch() {
+  if (!searchForm.bookId) {
+    dataList.value = [];
+    pagination.total = 0;
+    return;
+  }
   try {
     loading.value = true;
     const categoryRes = await getPayeePageApi(searchForm);
     dataList.value = categoryRes.data.rows;
     pagination.total = categoryRes.data.total;
-  } catch (e) {
-    message(e.message || "查询失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "查询失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }

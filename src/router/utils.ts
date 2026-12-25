@@ -1,11 +1,10 @@
 import {
-  RouterHistory,
-  RouteRecordRaw,
-  RouteComponent,
+  type RouterHistory,
+  type RouteRecordRaw,
+  type RouteComponent,
   createWebHistory,
   createWebHashHistory
 } from "vue-router";
-import { router } from "./index";
 import { isProxy, toRaw } from "vue";
 import { useTimeoutFn } from "@vueuse/core";
 import {
@@ -17,7 +16,7 @@ import {
   isIncludeAllChildren
 } from "@pureadmin/utils";
 import { getConfig } from "@/config";
-import { menuType } from "@/layout/types";
+import type { menuType } from "@/layout/types";
 import { buildHierarchyTree } from "@/utils/tree";
 import { sessionKey } from "@/utils/auth";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
@@ -28,8 +27,9 @@ const IFrame = () => import("@/layout/frameView.vue");
 const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
 
 // 动态路由
-import { getAsyncRoutes, RouteItem } from "@/api/common/login";
-import { TokenDTO } from "@/api/common/login";
+import { getAsyncRoutes, type RouteItem } from "@/api/common/login";
+import type { TokenDTO } from "@/api/common/login";
+import { router } from "./index";
 
 function handRank(routeInfo: any) {
   const { name, path, parentId, meta } = routeInfo;
@@ -306,6 +306,19 @@ function normalizeBackendRoutes(backendRoutes: Array<RouteItem>) {
     // 标识此路由为后端返回路由
     v.meta.backstage = true;
 
+    // 兼容后端 MenuModel.checkExternalLink 持久化返回的 http(s):// 外链 path 及历史 /external 种子数据：
+    // 注意不能使用 @pureadmin/utils 的 isUrl（会对含点号的普通路由名如 sys.user 误判为 true），必须严格匹配 http(s)://。
+    const isHttpUrl = (val: unknown): boolean =>
+      typeof val === "string" && /^https?:\/\//i.test(val.trim());
+    const pathIsExternal = isHttpUrl(v.path);
+    const nameIsExternal = isHttpUrl(v.name);
+    if (pathIsExternal || nameIsExternal) {
+      const targetUrl = nameIsExternal ? String(v.name) : v.path;
+      v.name = targetUrl;
+      v.path = `/external/${encodeURIComponent(targetUrl)}`;
+      return;
+    }
+
     // 父级的redirect属性取值：如果子级存在且父级的redirect属性不存在，默认取第一个子级的path；如果子级存在且父级的redirect属性存在，取存在的redirect属性，会覆盖默认值
     if (v?.children && v.children.length && !v.redirect)
       v.redirect = v.children[0].path;
@@ -331,9 +344,9 @@ function normalizeBackendRoutes(backendRoutes: Array<RouteItem>) {
 }
 
 /** 获取路由历史模式 https://next.router.vuejs.org/zh/guide/essentials/history-mode.html */
-function getHistoryMode(routerHistory: string): RouterHistory {
+function getHistoryMode(routerHistory = "h5"): RouterHistory {
   // len为1 代表只有历史模式 为2 代表历史模式中存在base参数 https://next.router.vuejs.org/zh/api/#%E5%8F%82%E6%95%B0-1
-  const historyMode = routerHistory.split(",");
+  const historyMode = (routerHistory || "h5").split(",");
   const leftMode = historyMode[0];
   const rightMode = historyMode[1];
   // no param
@@ -351,6 +364,7 @@ function getHistoryMode(routerHistory: string): RouterHistory {
       return createWebHistory(rightMode);
     }
   }
+  return createWebHistory("");
 }
 
 /** 获取当前页面按钮级别的权限 */

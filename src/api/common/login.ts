@@ -11,8 +11,14 @@ export type CaptchaDTO = {
 export type ConfigDTO = {
   /** 验证码开关 */
   isCaptchaOn: boolean;
+  /** 是否开放公开注册（v1.8.2 新增） */
+  registerEnabled?: boolean;
   /** 系统字典配置（下拉选项之类的） */
   dictionary: Map<string, Array<DictionaryData>>;
+  /** 是否支持密码 RSA 公钥加密传输（v1.8.2 新增） */
+  passwordRsaTransportSupported?: boolean;
+  /** 服务端时区（v1.8.2 新增） */
+  serverTimezone?: string;
 };
 
 export type LoginByPasswordDTO = {
@@ -39,6 +45,12 @@ export type RegisterDTO = {
   phone?: string;
   verifyCode?: string;
   repeatPassword?: string;
+  /** 图形验证码（验证码开启时后端 LoginRest.register 强制校验） */
+  captchaCode?: string;
+  /** 图形验证码缓存 key */
+  captchaCodeKey?: string;
+  /** 密码是否采用 RSA 公钥加密传输 */
+  rsaEncrypted?: boolean;
 };
 
 /**
@@ -54,7 +66,7 @@ export type TokenDTO = {
 export type CurrentLoginUserDTO = {
   userInfo: CurrentUserInfoDTO;
   roleKey: string;
-  permissions: Set<string>;
+  permissions: Set<string> | string[];
 };
 
 export interface RoleVo {
@@ -109,6 +121,11 @@ export const getCaptchaCode = () => {
 /** 登录接口 */
 export const loginByPassword = (data: LoginByPasswordDTO) => {
   return http.request<ResponseData<TokenDTO>>("post", "/login", { data });
+};
+
+/** 退出登录接口（通知后端 SecurityConfig.logOutSuccessHandler 吊销服务端会话缓存） */
+export const logoutApi = () => {
+  return http.request<ResponseData<void>>("post", "/logout");
 };
 
 export const getAllowRegisterRoles = () => {
@@ -185,7 +202,6 @@ function withId(result: AsyncRoutesResponse) {
 
 /**
  * 获取动态菜单
- * TODO:对于开发环境下此处可以对路由数据做一些校验，比如说 name 是否重复，name+path 是否重复等等
  */
 export const getAsyncRoutes = async () => {
   const result = await http.request<AsyncRoutesResponse>("get", "/getRouters");

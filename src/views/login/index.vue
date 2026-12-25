@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  computed,
   onBeforeMount,
   onBeforeUnmount,
   onMounted,
@@ -52,6 +53,12 @@ defineOptions({
 const captchaCodeBase64 = ref("");
 
 const isCaptchaOn = ref(false);
+const isRegisterEnabled = ref(true);
+const isPasswordRsaSupported = ref(true);
+
+const visibleOperates = computed(() =>
+  operates.filter(item => item.page !== 3 || isRegisterEnabled.value)
+);
 
 const router = useRouter();
 const loading = ref(false);
@@ -79,7 +86,7 @@ const ruleForm = reactive({
 const onLogin = async (formEl: FormInstance | undefined) => {
   loading.value = true;
   if (!formEl) return;
-  await formEl.validate(async (valid, fields) => {
+  await formEl.validate(async valid => {
     if (valid) {
       const pwd = await rsaEncrypt(ruleForm.password);
       CommonAPI.loginByPassword({
@@ -110,14 +117,13 @@ const onLogin = async (formEl: FormInstance | undefined) => {
         });
     } else {
       loading.value = false;
-      return fields;
     }
   });
 };
 
 /** 使用公共函数，避免`removeEventListener`失效 */
 function onkeypress({ code }: KeyboardEvent) {
-  if (code === "Enter") {
+  if (code === "Enter" && currentPage.value === 0) {
     onLogin(ruleFormRef.value);
   }
 }
@@ -157,9 +163,18 @@ watch(isRememberMe, newVal => {
   }
 });
 
+watch(currentPage, newVal => {
+  if (newVal === 0 && isCaptchaOn.value) {
+    getCaptchaCode();
+  }
+});
+
 onBeforeMount(async () => {
   await CommonAPI.getConfig().then(res => {
     isCaptchaOn.value = res.data.isCaptchaOn;
+    isRegisterEnabled.value = res.data.registerEnabled !== false;
+    isPasswordRsaSupported.value =
+      res.data.passwordRsaTransportSupported !== false;
     useUserStoreHook().SET_DICTIONARY(res.data.dictionary);
     // 验证码开启时动态添加校验规则
     if (isCaptchaOn.value) {
@@ -305,11 +320,11 @@ onBeforeUnmount(() => {
               </el-form-item>
             </Motion>
 
-            <Motion :delay="300">
+            <Motion v-if="visibleOperates.length > 0" :delay="300">
               <el-form-item>
                 <div class="w-full h-[20px] flex justify-between items-center">
                   <el-button
-                    v-for="(item, index) in operates"
+                    v-for="(item, index) in visibleOperates"
                     :key="index"
                     class="w-full mt-4"
                     size="default"
@@ -321,35 +336,12 @@ onBeforeUnmount(() => {
               </el-form-item>
             </Motion>
           </el-form>
-          <!--
-          <Motion v-if="currentPage === 0" :delay="350">
-            <el-form-item>
-              <el-divider>
-                <p class="text-xs text-gray-500">{{ "第三方登录" }}</p>
-              </el-divider>
-              <div class="flex w-full justify-evenly">
-                <span
-                  v-for="(item, index) in thirdParty"
-                  :key="index"
-                  :title="item.title"
-                >
-                  <IconifyIconOnline
-                    :icon="`ri:${item.icon}-fill`"
-                    class="text-gray-500 cursor-pointer hover:text-blue-400"
-                    width="20"
-                  />
-                </span>
-              </div>
-            </el-form-item>
-          </Motion>-->
-          <!-- 手机号登录 -->
-          <!--          <phone v-if="currentPage === 1" v-model:current-page="currentPage" />-->
-          <!-- 二维码登录 -->
-          <!--          <qrCode v-if="currentPage === 2" v-model:current-page="currentPage" />-->
           <!-- 注册 -->
           <register
             v-if="currentPage === 3"
             v-model:current-page="currentPage"
+            :is-captcha-on="isCaptchaOn"
+            :password-rsa-supported="isPasswordRsaSupported"
           />
           <!-- 忘记密码 -->
           <resetPassword
@@ -371,7 +363,7 @@ onBeforeUnmount(() => {
             type="primary"
             >{{ icp }}
           </el-link>
-          | version： 1.8.1 | api-version： {{ apiVersion }}
+          | version： 1.8.2 | api-version： {{ apiVersion }}
         </span>
       </div>
     </div>

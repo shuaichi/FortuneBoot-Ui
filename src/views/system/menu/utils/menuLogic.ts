@@ -1,5 +1,4 @@
-import { isUrl } from "@pureadmin/utils";
-import { MenuRequest } from "@/api/system/menu";
+import type { MenuRequest } from "@/api/system/menu";
 import { getNodeByUniqueId } from "@/utils/tree";
 import { CommonUtils } from "@/utils/common";
 
@@ -35,7 +34,8 @@ export function transferToStandardRouterData(data: MenuRequest, menuTree: any) {
   if (data.menuType == 3) {
     //检测meta.frameSrc是否是以Http/Https开头的 如果不是的话自动补全
     if (data.menuType == 3 && data.meta && data.meta.frameSrc) {
-      if (!isUrl(data.meta.frameSrc)) {
+      // @pureadmin/utils 的 isUrl 对无协议裸域名返回 true，此处必须显式校验 http(s):// 前缀
+      if (!/^https?:\/\//i.test(data.meta.frameSrc.trim())) {
         // 如果链接是/开头  则认为是内部链接, 打上内部链接标记即可
         if (data.meta.frameSrc.startsWith("/")) {
           data.meta.isFrameSrcInternal = true;
@@ -50,13 +50,14 @@ export function transferToStandardRouterData(data: MenuRequest, menuTree: any) {
     data.routerName = `${pinyinStr}IframeRouter`;
   }
 
-  // 如果是外链跳转的话 需要自动设置他的path 按照外链跳转的规则 必须设置成/external
-  // 详见https://github.com/pure-admin/vue-pure-admin/issues/664
-  // 这里我们直接以菜单名转拼音的方式生成
+  // 对齐后端 MenuModel.checkExternalLink()：外链跳转菜单（menuType == 4）要求持久化提交的 path 必须为 http:// 或 https://，
+  // 同时保留 routerName 存储完整 URL 供前端 normalizeBackendRoutes 转换为合法客户端路由并新窗口打开。
   if (data.meta && data.menuType == 4) {
-    if (!isUrl(data.routerName)) {
-      data.routerName = `http://${data.routerName}`;
-    }
-    data.path = `/external`;
+    const rawTarget = (data.routerName || data.path || "").trim();
+    const normalizedUrl = /^https?:\/\//i.test(rawTarget)
+      ? rawTarget
+      : `http://${rawTarget.replace(/^\/+/, "")}`;
+    data.routerName = normalizedUrl;
+    data.path = normalizedUrl;
   }
 }

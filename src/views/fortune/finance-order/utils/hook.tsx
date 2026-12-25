@@ -1,4 +1,5 @@
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 import type { PaginationProps } from "@pureadmin/table";
 import { getEnableBookList, type BookVo } from "@/api/fortune/book";
 import {
@@ -59,6 +60,13 @@ export function useFinanceOrderList() {
   const pageRequestSeq = ref(0);
   const summaryRequestSeq = ref(0);
 
+  const canCreateOrder = computed(() => {
+    const currentGroup = groupOptions.value.find(
+      item => item.groupId === searchForm.groupId
+    );
+    return canGroupActorRole(currentGroup?.roleType);
+  });
+
   async function loadPage() {
     if (searchForm.bookId == null) return;
     const seq = ++pageRequestSeq.value;
@@ -79,8 +87,8 @@ export function useFinanceOrderList() {
       pagination.currentPage = searchForm.pageNum ?? 1;
       pagination.pageSize = searchForm.pageSize ?? 20;
     } catch (e) {
-      if (seq === pageRequestSeq.value) {
-        message((e as Error)?.message || "单据查询失败", { type: "error" });
+      if (seq === pageRequestSeq.value && e instanceof Error) {
+        message(e.message || "单据查询失败", { type: "error" });
       }
     } finally {
       if (seq === pageRequestSeq.value) loading.value = false;
@@ -96,8 +104,8 @@ export function useFinanceOrderList() {
       if (seq !== summaryRequestSeq.value) return;
       summary.value = result;
     } catch (e) {
-      if (seq === summaryRequestSeq.value) {
-        message((e as Error)?.message || "单据汇总查询失败", {
+      if (seq === summaryRequestSeq.value && e instanceof Error) {
+        message(e.message || "单据汇总查询失败", {
           type: "error"
         });
       }
@@ -121,17 +129,27 @@ export function useFinanceOrderList() {
       const bookRes = await getEnableBookList(groupId);
       bookOptions.value = bookRes.data ?? [];
       if (bookOptions.value.length === 0) {
+        searchForm.bookId = undefined;
+        dataList.value = [];
+        summary.value = null;
+        pagination.total = 0;
         message("请先启用或创建账本", { type: "warning" });
         return;
       }
       const currentGroup = groupOptions.value.find(
         item => item.groupId === groupId
       );
-      searchForm.bookId =
-        currentGroup?.defaultBookId ?? bookOptions.value[0].bookId;
+      const defaultBookId = currentGroup?.defaultBookId;
+      searchForm.bookId = bookOptions.value.some(
+        b => b.bookId === defaultBookId
+      )
+        ? defaultBookId
+        : bookOptions.value[0].bookId;
       await refreshData({ resetPage: true });
     } catch (e) {
-      message((e as Error)?.message || "账本查询失败", { type: "error" });
+      if (e instanceof Error) {
+        message(e.message || "账本查询失败", { type: "error" });
+      }
     }
   }
 
@@ -217,14 +235,17 @@ export function useFinanceOrderList() {
         defaultGroupRes.data ?? groupOptions.value[0].groupId
       );
     } catch (e) {
-      message((e as Error)?.message || "初始化单据数据失败", {
-        type: "error"
-      });
+      if (e instanceof Error) {
+        message(e.message || "初始化单据数据失败", {
+          type: "error"
+        });
+      }
     }
   });
 
   return {
     loading,
+    canCreateOrder,
     summaryLoading,
     dataList,
     summary,

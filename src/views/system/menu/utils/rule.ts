@@ -32,6 +32,42 @@ export const getFormRules = (
       trigger: "blur"
     }
   ],
+  "meta.frameSrc": [
+    {
+      validator: (_rule, value, callback) => {
+        const formData = getFormData();
+        if (formData.isButton === false && formData.menuType === 3) {
+          if (!value || String(value).trim() === "") {
+            callback(new Error("请输入内嵌网站地址"));
+          } else {
+            callback();
+          }
+        } else {
+          callback();
+        }
+      },
+      trigger: "blur"
+    }
+  ],
+  routerName: [
+    {
+      validator: (_rule, value, callback) => {
+        const formData = getFormData();
+        if (formData.isButton === false && formData.menuType === 4) {
+          if (!value || String(value).trim() === "") {
+            callback(
+              new Error("请输入外部网站地址（http:// 或 https:// 开头）")
+            );
+          } else {
+            callback();
+          }
+        } else {
+          callback();
+        }
+      },
+      trigger: "blur"
+    }
+  ],
   permission: [
     {
       validator: (_rule, value, callback) => {

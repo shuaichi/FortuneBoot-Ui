@@ -37,7 +37,7 @@ nextTick(() => {
     class="horizontal-header"
   >
     <div class="horizontal-header-left" @click="backTopMenu">
-      <img src="/logo.png" alt="logo" />
+      <img src="/static/logo.png" alt="logo" />
       <span>{{ title }}</span>
     </div>
     <el-menu

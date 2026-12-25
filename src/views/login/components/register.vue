@@ -17,8 +17,8 @@
         prop="nickname"
       >
         <el-input
-          clearable
           v-model="ruleForm.nickname"
+          clearable
           placeholder="昵称"
           :prefix-icon="useRenderIcon(nickname)"
         />
@@ -36,8 +36,8 @@
         prop="roleId"
       >
         <el-select
-          clearable
           v-model="ruleForm.roleId"
+          clearable
           placeholder="角色"
           style="width: 100%"
         >
@@ -65,51 +65,20 @@
         prop="username"
       >
         <el-input
-          clearable
           v-model="ruleForm.username"
+          clearable
           placeholder="账号"
           :prefix-icon="useRenderIcon(User)"
         />
       </el-form-item>
     </Motion>
 
-    <!--<Motion :delay="100">
-      <el-form-item prop="phone">
-        <el-input
-          clearable
-          v-model="ruleForm.phone"
-          placeholder="手机号码"
-          :prefix-icon="useRenderIcon(Iphone)"
-        />
-      </el-form-item>
-    </Motion>
-
-    <Motion :delay="150">
-      <el-form-item prop="verifyCode">
-        <div class="flex justify-between w-full">
-          <el-input
-            clearable
-            v-model="ruleForm.verifyCode"
-            placeholder="短信验证码"
-            :prefix-icon="useRenderIcon('ri:shield-keyhole-line')"
-          />
-          <el-button
-            :disabled="isDisabled"
-            class="ml-2"
-            @click="useVerifyCode().start(ruleFormRef, 'phone')"
-          >
-            {{ text.length > 0 ? text + "秒后重新获取" : "获取验证码" }}
-          </el-button>
-        </div>
-      </el-form-item>
-    </Motion>-->
-
     <Motion :delay="200">
       <el-form-item prop="password">
         <el-input
+          v-model="ruleForm.password"
           clearable
           show-password
-          v-model="ruleForm.password"
           placeholder="密码"
           :prefix-icon="useRenderIcon(Lock)"
         />
@@ -119,12 +88,49 @@
     <Motion :delay="250">
       <el-form-item :rules="repeatPasswordRule" prop="repeatPassword">
         <el-input
+          v-model="ruleForm.repeatPassword"
           clearable
           show-password
-          v-model="ruleForm.repeatPassword"
           placeholder="确认密码"
           :prefix-icon="useRenderIcon(Lock)"
         />
+      </el-form-item>
+    </Motion>
+
+    <Motion v-if="captchaEnabled" :delay="280">
+      <el-form-item
+        :rules="[
+          {
+            required: true,
+            message: '请输入验证码',
+            trigger: 'blur'
+          }
+        ]"
+        prop="captchaCode"
+      >
+        <el-input
+          v-model="ruleForm.captchaCode"
+          :prefix-icon="useRenderIcon('ri:shield-keyhole-line')"
+          clearable
+          placeholder="验证码"
+        >
+          <template #append>
+            <el-image
+              :src="captchaCodeBase64"
+              style="
+                justify-content: center;
+                width: 120px;
+                height: 40px;
+                cursor: pointer;
+              "
+              @click="throttledGetCaptchaCode"
+            >
+              <template #error>
+                <span>Loading</span>
+              </template>
+            </el-image>
+          </template>
+        </el-input>
       </el-form-item>
     </Motion>
 
@@ -166,36 +172,55 @@ import { updateRules } from "../utils/rule";
 import type { FormInstance } from "element-plus";
 import { useVerifyCode } from "../utils/verifyCode";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
+import { rsaEncrypt } from "@/utils/crypt";
 import Lock from "@iconify-icons/ri/lock-fill";
-// import Iphone from "@iconify-icons/ep/iphone";
 import User from "@iconify-icons/ri/user-3-fill";
 import nickname from "@/assets/svg/nickname.svg";
 import role from "@/assets/svg/role.svg";
 import {
   getAllowRegisterRoles,
+  getCaptchaCode,
+  getConfig,
   register,
   RegisterDTO,
   RoleVo
 } from "@/api/common/login";
 
-defineProps({
+const props = defineProps({
   currentPage: {
     type: Number,
     default: 3
+  },
+  isCaptchaOn: {
+    type: Boolean,
+    default: undefined
+  },
+  passwordRsaSupported: {
+    type: Boolean,
+    default: true
   }
 });
 
 const $pageEmit = defineEmits(["update:currentPage"]);
 const checked = ref(false);
 const loading = ref(false);
-const ruleForm = reactive<RegisterDTO>({});
+const captchaEnabled = ref(Boolean(props.isCaptchaOn));
+const captchaCodeBase64 = ref("");
+const isCaptchaThrottled = ref(false);
+const ruleForm = reactive<RegisterDTO>({
+  username: "",
+  nickname: "",
+  password: "",
+  repeatPassword: "",
+  captchaCode: "",
+  captchaCodeKey: ""
+});
 const ruleFormRef = ref<FormInstance>();
-// const { isDisabled, text } = useVerifyCode();
 const roleOptions = ref<Array<RoleVo>>();
 const repeatPasswordRule = [
   {
     validator: (rule, value, callback) => {
-      if (value === "") {
+      if (!value) {
         callback(new Error("请输入确认密码"));
       } else if (ruleForm.password !== value) {
         callback(new Error("两次密码不一致"));
@@ -207,36 +232,78 @@ const repeatPasswordRule = [
   }
 ];
 
+async function fetchCaptchaCode() {
+  if (!captchaEnabled.value) return;
+  try {
+    const res = await getCaptchaCode();
+    captchaCodeBase64.value = res.data.captchaCodeImg;
+    ruleForm.captchaCodeKey = res.data.captchaCodeKey;
+  } catch {
+    message("获取验证码失败，请稍后重试", { type: "error" });
+  }
+}
+
+function throttledGetCaptchaCode() {
+  if (isCaptchaThrottled.value) return;
+  isCaptchaThrottled.value = true;
+  fetchCaptchaCode().finally(() => {
+    setTimeout(() => {
+      isCaptchaThrottled.value = false;
+    }, 2000);
+  });
+}
+
 onMounted(async () => {
   const roles = await getAllowRegisterRoles();
   roleOptions.value = roles.data;
+  if (props.isCaptchaOn === undefined) {
+    const cfg = await getConfig();
+    captchaEnabled.value = Boolean(cfg.data?.isCaptchaOn);
+  } else {
+    captchaEnabled.value = props.isCaptchaOn;
+  }
+  await fetchCaptchaCode();
 });
 
 const onUpdate = async (formEl: FormInstance | undefined) => {
-  loading.value = true;
   if (!formEl) {
     return;
   }
-  await formEl.validate(async (valid, fields) => {
-    if (valid) {
-      if (checked.value) {
-        // 模拟请求，需根据实际开发进行修改
-        console.log(ruleForm);
-        await register(ruleForm);
-        setTimeout(() => {
-          message("注册成功", {
-            type: "success"
-          });
-          loading.value = false;
-          onBack();
-        }, 1000);
-      } else {
-        loading.value = false;
-        message("请勾选隐私政策", { type: "warning" });
+  await formEl.validate(async valid => {
+    if (!valid) {
+      return;
+    }
+    if (!checked.value) {
+      message("请勾选隐私政策", { type: "warning" });
+      return;
+    }
+    loading.value = true;
+    try {
+      // 对齐后端 LoginRest.register(RegisterCommand)：携带图形验证码与 RSA 加密密码，避免修改表单绑定原值
+      const useRsa = props.passwordRsaSupported !== false;
+      const encryptedPassword = useRsa
+        ? await rsaEncrypt(ruleForm.password)
+        : ruleForm.password;
+      const payload: RegisterDTO = {
+        username: ruleForm.username,
+        nickname: ruleForm.nickname,
+        roleId: ruleForm.roleId,
+        password: encryptedPassword,
+        rsaEncrypted: useRsa
+      };
+      if (captchaEnabled.value) {
+        payload.captchaCode = ruleForm.captchaCode;
+        payload.captchaCodeKey = ruleForm.captchaCodeKey;
       }
-    } else {
+      await register(payload);
+      message("注册成功", {
+        type: "success"
+      });
+      onBack();
+    } catch {
+      await fetchCaptchaCode();
+    } finally {
       loading.value = false;
-      return fields;
     }
   });
 };

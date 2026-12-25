@@ -51,6 +51,7 @@
     <PureTableBar :title="tableTitle" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
+          v-if="canCurrentGroupActor"
           type="primary"
           :icon="useRenderIcon(AddFill)"
           @click="openFormDialog('add')"
@@ -80,6 +81,17 @@
         >
           <template #operation="{ row }">
             <el-button
+              v-if="canCurrentGroupActor && row.status === 1 && row.useByTimes"
+              class="reset-margin"
+              link
+              type="success"
+              :size="size"
+              @click="handleIncrementUsageApi(row)"
+            >
+              +1
+            </el-button>
+            <el-button
+              v-if="canCurrentGroupActor"
               class="reset-margin"
               link
               type="primary"
@@ -89,6 +101,7 @@
               编辑
             </el-button>
             <el-popconfirm
+              v-if="canCurrentGroupActor"
               :title="`确认删除【${row.goodsName}】这条数据？数据一旦删除，将不可恢复！`"
               @confirm="handleRemoveGoodsKeeperApi(row)"
             >
@@ -104,8 +117,8 @@
     </PureTableBar>
     <goods-keeper-form
       v-if="formVisible"
-      :type="opType"
       v-model="formVisible"
+      :type="opType"
       :row="opRow"
       :group-id="searchForm.groupId"
       :book-id="searchForm.bookId"
@@ -138,6 +151,7 @@ const {
   bookOptions,
   columns,
   dataList,
+  canCurrentGroupActor,
   pagination,
   searchForm,
   formVisible,
@@ -149,21 +163,27 @@ const {
   resetForm,
   handleCurrentChange,
   handleSizeChange,
+  handleIncrementUsageApi,
   handleRemoveGoodsKeeperApi
 } = useHook();
 
 watch(
   () => searchForm.groupId,
-  async () => {
-    const bookRes = await getEnableBookList(searchForm.groupId);
-    if (bookRes.data.length === 0) {
+  async newGroupId => {
+    if (!newGroupId) return;
+    const bookRes = await getEnableBookList(newGroupId);
+    bookOptions.value = bookRes.data ?? [];
+    if (bookOptions.value.length === 0) {
+      searchForm.bookId = undefined;
       message("请先启用或创建账本");
       return;
     }
-    bookOptions.value = bookRes.data;
-    searchForm.bookId = groupOptions.value.find(
-      group => group.groupId === searchForm.groupId
-    ).defaultBookId;
+    const defaultBookId = groupOptions.value?.find(
+      group => group.groupId === newGroupId
+    )?.defaultBookId;
+    searchForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+      ? defaultBookId
+      : bookOptions.value[0]?.bookId;
   }
 );
 watch(

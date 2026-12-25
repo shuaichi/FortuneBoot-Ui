@@ -1,11 +1,12 @@
 import { http } from "@/utils/http";
 
 export interface FileVo {
-  fileId: string;
+  fileId: string | number;
   originalName: string;
   contentType: string;
   size: number;
-  fileData: ArrayBuffer;
+  /** 后端 byte[] 经 Jackson 序列化为 Base64 字符串 */
+  fileData: string;
 }
 
 export const getFileByBillId = (billId: number) => {

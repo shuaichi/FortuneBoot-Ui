@@ -1,8 +1,8 @@
 import { http } from "@/utils/http";
-import { Tree } from "@/utils/tree";
+import type { Tree } from "@/utils/tree";
 
 export interface MenuQuery {
-  isButton: boolean;
+  isButton?: boolean;
 }
 
 /**
@@ -42,7 +42,7 @@ export interface MenuRequest {
   path?: string;
   permission?: string;
   status: number;
-  isButton: boolean;
+  isButton?: boolean;
   menuType: number;
   meta: MetaDTO;
 }
@@ -86,7 +86,7 @@ export interface TransitionDTO {
 }
 
 /** 获取菜单列表 */
-export const getMenuListApi = (params: MenuQuery) => {
+export const getMenuListApi = (params?: MenuQuery) => {
   return http.request<ResponseData<Array<MenuDTO>>>("get", "/system/menus", {
     params
   });

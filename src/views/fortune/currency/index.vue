@@ -52,7 +52,9 @@
     </el-form>
     <PureTableBar title="汇率列表" :columns="columns" @refresh="onSearch">
       <template #buttons>
+        <!-- 对齐后端 FortuneCurrencyRest.refreshRates：仅拥有 *:*:* 的超级管理员允许触发全局汇率刷新 -->
         <el-button
+          v-if="isSuperAdmin"
           type="primary"
           :icon="useRenderIcon(Refresh)"
           @click="refresh"
@@ -82,10 +84,12 @@
   </div>
 </template>
 <script setup lang="ts">
+import { computed } from "vue";
 import { useHook } from "./utils/hook";
 import PureTable from "@pureadmin/table";
 import PureTableBar from "@/components/RePureTableBar/src/bar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
+import { hasSuperAdminPermission } from "@/utils/fortunePerm";
 import Search from "@iconify-icons/ri/search-line";
 import Refresh from "@iconify-icons/ep/refresh";
 
@@ -93,6 +97,8 @@ import Refresh from "@iconify-icons/ep/refresh";
 defineOptions({
   name: "FortuneCurrency"
 });
+
+const isSuperAdmin = computed(() => hasSuperAdminPermission());
 
 const {
   loading,

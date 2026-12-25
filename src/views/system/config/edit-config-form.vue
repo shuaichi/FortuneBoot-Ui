@@ -1,22 +1,28 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useUserStoreHook } from "@/store/modules/user";
 import { formRules } from "./utils/rule";
 import { ConfigDTO } from "@/api/system/config";
 
 interface FormProps<T> {
-  formInline: T;
+  formInline?: T;
 }
 
-/** TODO 有其他方式  来换掉这个props 父子组件传值吗？ */
 const props = withDefaults(defineProps<FormProps<ConfigDTO>>(), {
   formInline: () => ({})
 });
 
 const formData = ref(props.formInline);
-
-// TODO 这段有优化的空间吗？
 const formRuleRef = ref();
+
+// 对齐后端 ConfigDTO.isAllowChange = Convert.toInt(entity.getIsAllowChange())（返回 0 或 1）
+const isValueReadonly = computed(
+  () =>
+    formData.value.isAllowChange === 0 ||
+    formData.value.isAllowChange === "0" ||
+    formData.value.isAllowChange === false ||
+    formData.value.isAllowChange === "false"
+);
 
 function getFormRuleRef() {
   return formRuleRef.value;
@@ -51,12 +57,12 @@ defineExpose({ getFormRuleRef });
 
     <el-form-item label="参数值" prop="configValue">
       <el-select
-        v-if="formData.configOptions.length > 0"
+        v-if="(formData.configOptions?.length ?? 0) > 0"
         v-model="formData.configValue"
         placeholder="请选择类型"
         clearable
         class="!w-[180px]"
-        :disabled="formData.isAllowChange === 'false'"
+        :disabled="isValueReadonly"
       >
         <el-option
           v-for="item in formData.configOptions"
@@ -69,7 +75,7 @@ defineExpose({ getFormRuleRef });
         v-else
         v-model="formData.configValue"
         placeholder="请输入参数键值"
-        :disabled="formData.isAllowChange === 'false'"
+        :disabled="isValueReadonly"
       />
     </el-form-item>
     <el-form-item label="允许修改" prop="isAllowChange">

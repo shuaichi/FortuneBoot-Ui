@@ -45,10 +45,22 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  type CSSProperties
+} from "vue";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 import { useRoute } from "vue-router";
 import BillForm from "@/views/fortune/bill/bill-form.vue";
-import { getDefaultGroupId, getGroupByIdApi } from "@/api/fortune/group";
+import {
+  getDefaultGroupId,
+  getEnableGroupList,
+  getGroupByIdApi
+} from "@/api/fortune/group";
+import { getEnableBookList } from "@/api/fortune/book";
 import { message } from "@/utils/message";
 import { emitter } from "@/utils/mitt";
 
@@ -70,7 +82,7 @@ let dragMoved = false;
 let dragStartPos = { x: 0, y: 0 };
 const DRAG_THRESHOLD = 5;
 
-const btnStyle = computed(() => ({
+const btnStyle = computed<CSSProperties>(() => ({
   position: "fixed",
   zIndex: 9999,
   right: "unset",
@@ -149,14 +161,38 @@ async function openAddBillDialog() {
   if (justDragged.value) {
     return;
   }
-  const defaultGroup = await getDefaultGroupId();
-  if (!defaultGroup.data) {
+  const [defaultGroup, enableGroups] = await Promise.all([
+    getDefaultGroupId(),
+    getEnableGroupList()
+  ]);
+  const groups = enableGroups.data ?? [];
+  if (groups.length === 0) {
     message("请先启用或创建分组");
     return;
   }
-  defaultGroupId.value = defaultGroup.data;
-  const group = await getGroupByIdApi(defaultGroupId.value);
-  defaultBookId.value = group.data.defaultBookId;
+  const writableGroups = groups.filter(g => canGroupActorRole(g.roleType));
+  if (writableGroups.length === 0) {
+    message("当前分组为只读访客权限，无法新增账单", { type: "warning" });
+    return;
+  }
+  const resolvedGroupId = writableGroups.some(
+    g => g.groupId === defaultGroup.data
+  )
+    ? defaultGroup.data
+    : writableGroups[0]?.groupId;
+  defaultGroupId.value = resolvedGroupId;
+  const [group, booksRes] = await Promise.all([
+    getGroupByIdApi(resolvedGroupId),
+    getEnableBookList(resolvedGroupId)
+  ]);
+  const books = booksRes.data ?? [];
+  if (books.length === 0) {
+    message("请先启用或创建账本");
+    return;
+  }
+  defaultBookId.value = books.some(b => b.bookId === group.data?.defaultBookId)
+    ? group.data?.defaultBookId
+    : books[0]?.bookId;
   addBillDialogVisible.value = true;
 }
 
@@ -170,12 +206,18 @@ function onAddBillSuccess() {
 const defaultGroupId = ref<number>();
 const defaultBookId = ref<number>();
 
+function handleWindowResize() {
+  btnPos.value.x = Math.min(btnPos.value.x, window.innerWidth - 70);
+  btnPos.value.y = Math.min(btnPos.value.y, window.innerHeight - 70);
+}
+
 // 窗口resize时修正按钮位置
-onMounted(async () => {
-  window.addEventListener("resize", () => {
-    btnPos.value.x = Math.min(btnPos.value.x, window.innerWidth - 70);
-    btnPos.value.y = Math.min(btnPos.value.y, window.innerHeight - 70);
-  });
+onMounted(() => {
+  window.addEventListener("resize", handleWindowResize);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", handleWindowResize);
 });
 </script>
 
@@ -189,8 +231,12 @@ onMounted(async () => {
   user-select: none;
   background: transparent;
   border-radius: 50%;
-  box-shadow: 0 4px 16px 0 rgb(64 158 255 / 18%), 0 1.5px 6px 0 rgb(0 0 0 / 8%);
-  transition: box-shadow 0.2s, transform 0.2s;
+  box-shadow:
+    0 4px 16px 0 rgb(64 158 255 / 18%),
+    0 1.5px 6px 0 rgb(0 0 0 / 8%);
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
 }
 
 .ball-inner {
@@ -203,7 +249,9 @@ onMounted(async () => {
   background: linear-gradient(135deg, #4f8cff 60%, #409eff 100%);
   border-radius: 50%;
   box-shadow: 0 2px 8px 0 rgb(64 158 255 / 12%);
-  transition: transform 0.18s cubic-bezier(0.4, 2, 0.6, 1), box-shadow 0.18s;
+  transition:
+    transform 0.18s cubic-bezier(0.4, 2, 0.6, 1),
+    box-shadow 0.18s;
   will-change: transform;
 }
 

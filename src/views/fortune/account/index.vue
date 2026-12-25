@@ -200,8 +200,10 @@
       >
         <template #buttons>
           <el-button
+            v-if="canCurrentGroupActor"
             type="primary"
             :icon="useRenderIcon(AddFill)"
+            :disabled="!searchForm.groupId"
             @click="openEditDialog('add', null)"
           >
             新增账户
@@ -230,13 +232,19 @@
           >
             <!-- 操作列 -->
             <template #operation="{ row }">
-              <el-button link type="success" @click="openAdjustDialog(row)">
+              <el-button
+                v-if="canCurrentGroupActor"
+                link
+                type="success"
+                @click="openAdjustDialog(row)"
+              >
                 余额调整
               </el-button>
               <el-button link type="primary" @click="reconcileAccounts(row)">
                 对账
               </el-button>
               <el-button
+                v-if="canCurrentGroupActor"
                 link
                 type="primary"
                 @click="openEditDialog('edit', row)"
@@ -244,6 +252,7 @@
                 编辑
               </el-button>
               <el-popconfirm
+                v-if="canCurrentGroupActor"
                 :title="`确认将【${row.accountName}】账户移入回收站？`"
                 @confirm="handleMove2RecycleBin(row)"
               >
@@ -276,7 +285,8 @@
 <script setup lang="ts">
 import { useHook } from "./utils/hook";
 import PureTable from "@pureadmin/table";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
 import { PureTableBar } from "@/components/RePureTableBar";
@@ -326,6 +336,13 @@ const {
   openAdjustDialog,
   openEditDialog
 } = useHook();
+
+const canCurrentGroupActor = computed(() => {
+  const currentGroup = groupOptions.value?.find(
+    g => g.groupId === searchForm.groupId
+  );
+  return canGroupActorRole(currentGroup?.roleType);
+});
 
 const { expanded, width, isVisible } = useResponsiveForm();
 

@@ -69,13 +69,15 @@ export interface UserProfileRequest {
 }
 
 /**
- * ResetPasswordCommand
+ * UpdateUserPasswordCommand
  */
 export interface ResetPasswordRequest {
   newPassword?: string;
   confirmPassword?: string;
   oldPassword?: string;
   userId?: number;
+  /** 新旧密码是否采用 RSA 公钥加密传输（v1.8.2 新增） */
+  rsaEncrypted?: boolean;
 }
 
 /**

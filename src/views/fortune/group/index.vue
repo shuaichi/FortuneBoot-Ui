@@ -32,6 +32,7 @@
         >
           <template #operation="{ row }">
             <el-popconfirm
+              v-if="canGroupActorRole(row.roleType)"
               :title="`确认设置【${row.groupName}】为默认分组吗？`"
               @confirm="setDefault(row)"
             >
@@ -48,6 +49,7 @@
               </template>
             </el-popconfirm>
             <el-button
+              v-if="isGroupOwnerRole(row.roleType)"
               class="reset-margin"
               link
               type="primary"
@@ -57,6 +59,7 @@
               编辑
             </el-button>
             <el-popconfirm
+              v-if="isGroupOwnerRole(row.roleType)"
               :title="`确认删除【${row.groupName}】这条数据？数据一旦删除，将不可恢复！`"
               @confirm="handleRemoveGroupApi(row)"
             >
@@ -67,6 +70,7 @@
               </template>
             </el-popconfirm>
             <el-button
+              v-if="isGroupOwnerRole(row.roleType)"
               class="reset-margin"
               link
               type="primary"
@@ -105,6 +109,7 @@
       v-if="userVisible"
       v-model="userVisible"
       :group-id="opRow.groupId"
+      :can-manage="isGroupOwnerRole(opRow?.roleType)"
       @success="onSearch"
     />
   </div>
@@ -123,6 +128,7 @@ import PureTable from "@pureadmin/table";
 import GroupInvite from "@/views/fortune/group/group-invite.vue";
 import GroupUser from "@/views/fortune/group/group-user.vue";
 import { message } from "@/utils/message";
+import { canGroupActorRole, isGroupOwnerRole } from "@/utils/fortunePerm";
 
 /** 组件name最好和菜单表中的router_name一致 */
 defineOptions({
@@ -156,9 +162,9 @@ async function openUploadDialog(type: "add" | "upload", row?: GroupVo) {
     opType.value = type;
     opRow.value = row;
     uploadVisible.value = true;
-  } catch (e) {
+  } catch (e: any) {
     console.error(e);
-    message(e.message || "操作失败", { type: "error" });
+    message(e?.message || "操作失败", { type: "error" });
   }
 }
 

@@ -61,6 +61,7 @@
     <PureTableBar title="账本管理" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
+          v-if="canCurrentGroupActor"
           type="primary"
           :icon="useRenderIcon(AddFill)"
           @click="openDialog('add')"
@@ -91,7 +92,8 @@
           <template #operation="{ row }">
             <div class="flex items-center justify-center gap-8px w-full">
               <el-popconfirm
-                :title="`确认设置【${row.bookId}】为默认账本吗？`"
+                v-if="isGroupOwnerRole(row.groupRoleType)"
+                :title="`确认设置【${row.bookName}】为默认账本吗？`"
                 @confirm="setDefault(row)"
               >
                 <template #reference>
@@ -106,10 +108,16 @@
                   </el-button>
                 </template>
               </el-popconfirm>
-              <el-button link type="primary" @click="openDialog('edit', row)">
+              <el-button
+                v-if="canGroupActorRole(row.groupRoleType)"
+                link
+                type="primary"
+                @click="openDialog('edit', row)"
+              >
                 编辑
               </el-button>
               <el-popconfirm
+                v-if="canGroupActorRole(row.groupRoleType)"
                 :title="`确认将【${row.bookName}】账本移入回收站？`"
                 @confirm="handleRecycleBin(row)"
               >
@@ -154,28 +162,24 @@
 <script setup lang="ts">
 import { PureTableBar } from "@/components/RePureTableBar";
 import PureTable from "@pureadmin/table";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
 import { BookVo } from "@/api/fortune/book";
 import BookForm from "./book-form.vue";
 import { useHook } from "./utils/hook";
-import { useRoute } from "vue-router";
 import Search from "@iconify-icons/ep/search";
 import Refresh from "@iconify-icons/ep/refresh";
 import { getEnableGroupList, GroupVo } from "@/api/fortune/group";
 import { message } from "@/utils/message";
 import { useRouter } from "vue-router";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
+import { canGroupActorRole, isGroupOwnerRole } from "@/utils/fortunePerm";
 
 /** 组件name最好和菜单表中的router_name一致 */
 defineOptions({
   name: "FortuneBook"
 });
-
-const route = useRoute();
-console.log("当前路由信息：", route);
-// 确认输出包含正确的 parent 路由信息
 
 const {
   searchFormParams,
@@ -183,6 +187,7 @@ const {
   loading,
   columns,
   dataList,
+  canCurrentGroupActor,
   pagination,
   defaultBookId,
   setDefault,

@@ -15,7 +15,7 @@ export const formRules = reactive(<FormRules>{
       required: true,
       message: "密码为必填项",
       validator: (rule, value, callback) => {
-        if (value === "") {
+        if (!value) {
           callback(new Error("请输入密码"));
         } else if (!REGEXP_PWD.test(value)) {
           callback(
@@ -31,7 +31,7 @@ export const formRules = reactive(<FormRules>{
   phoneNumber: [
     {
       validator: (rule, value, callback) => {
-        if (value === "") {
+        if (!value) {
           callback();
         } else if (!isPhone(value)) {
           callback(new Error("请输入正确的手机号码格式"));

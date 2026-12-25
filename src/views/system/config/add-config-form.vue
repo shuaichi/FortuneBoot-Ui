@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, defineEmits, defineProps } from "vue";
+import { ref, reactive, watch } from "vue";
 import { getParamEnums, saveSystemConfig } from "@/api/system/config";
 import { message } from "@/utils/message";
 
@@ -123,7 +123,15 @@ const emit = defineEmits<{
 
 const visible = ref(props.modelValue);
 const formRef = ref();
-const form = reactive({
+const form = reactive<{
+  type: string;
+  configName: string;
+  configKey: string;
+  configValue: string;
+  configOptions: string;
+  isAllowChange: string | boolean;
+  remark: string;
+}>({
   type: "custom",
   configName: "",
   configKey: "",
@@ -142,17 +150,21 @@ watch(visible, val => emit("update:modelValue", val));
 watch(
   () => form.configName,
   async () => {
-    if (form.type !== "builtin") {
+    if (form.type !== "builtin" || !form.configName) {
       return;
     }
     const configKey = configKeyDTOList.value.find(
       (item: any) => item.description === form.configName
     );
-    form.configKey = configKey.value;
-    form.configValue = configKey.defaultValue;
-    form.configOptions = configKey.option;
-    form.isAllowChange = configKey.isAllowChange;
-    form.remark = configKey.remark;
+    if (!configKey) {
+      return;
+    }
+    form.configKey = configKey.value ?? "";
+    form.configValue = configKey.defaultValue ?? "";
+    form.configOptions = configKey.option ?? "";
+    // 后端 configKeyDTO.isAllowChange 为 Boolean，统一归一化为下拉框绑定的 "true"/"false" 字符串
+    form.isAllowChange = String(Boolean(configKey.isAllowChange));
+    form.remark = configKey.remark ?? "";
   }
 );
 
@@ -177,16 +189,18 @@ const configKeyDTOList = ref([]);
 
 const fetchEnumData = async () => {
   const res = await getParamEnums();
-  const rows = res.data;
+  const rows = res.data ?? [];
   configKeyDTOList.value = rows;
   descriptionOptions.value = rows.map(item => ({
     value: item.description,
     label: item.description
   }));
-  optionOptions.value = rows.map(item => ({
-    value: item.option,
-    label: item.option
-  }));
+  optionOptions.value = rows
+    .filter(item => item.option)
+    .map(item => ({
+      value: item.option,
+      label: item.option
+    }));
   valueOptions.value = rows.map(item => ({
     value: item.value,
     label: item.value
@@ -223,28 +237,49 @@ const handleSubmit = () => {
     if (!valid) return;
     try {
       const payload = {
-        ...form,
-        isAllowChange: form.isAllowChange === "true",
-        configOptions: (() => {
-          return formatConfigOptions(form.configOptions);
-        })()
+        configName: form.configName,
+        configKey: form.configKey,
+        configValue: form.configValue,
+        isAllowChange:
+          form.isAllowChange === true || form.isAllowChange === "true",
+        configOptions: formatConfigOptions(form.configOptions),
+        remark: form.remark
       };
       await saveSystemConfig(payload);
       message("操作成功", { type: "success" });
       visible.value = false;
       emit("success");
-    } catch (err) {
-      message(e.message || "操作失败", { type: "error" });
+    } catch (err: any) {
+      if (err instanceof Error) {
+        message(err.message || "操作失败", { type: "error" });
+      }
     }
   });
 };
 
-const formatConfigOptions = (options: any): string => {
+/**
+ * 规范化 configOptions 为后端 ConfigModel.validateConfigOptionsOnWrite 要求的合法 JSON 字符串数组。
+ * 注意：内置参数枚举（ConfigKeyEnum.option）本身已是形如 '["true","false"]' 的 JSON 字符串数组，
+ * 严禁再次按逗号拆分双重序列化，否则会触发后端 CONFIG_VALUE_IS_NOT_IN_OPTIONS 校验失败。
+ */
+const formatConfigOptions = (options: unknown): string => {
   if (!options) return "[]";
   if (Array.isArray(options)) return JSON.stringify(options.map(String));
   if (typeof options === "string") {
+    const trimmed = options.trim();
+    if (!trimmed) return "[]";
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return JSON.stringify(parsed.map(String));
+        }
+      } catch {
+        // 非合法 JSON 数组时回退至逗号切分逻辑
+      }
+    }
     return JSON.stringify(
-      options
+      trimmed
         .split(/[,，]/)
         .map(v => v.trim())
         .filter(v => !!v)

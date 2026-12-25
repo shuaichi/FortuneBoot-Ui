@@ -1,7 +1,9 @@
 import { http } from "@/utils/http";
-import { AddBillCommand } from "@/api/fortune/bill";
+import type { AddBillCommand } from "@/api/fortune/bill";
 
 export interface RecurringBillVo {
+  ruleId?: number;
+  bookId?: number;
   ruleName?: string;
   cronExpression?: string;
   enable?: boolean;
@@ -88,7 +90,7 @@ export const getRecoveryStrategy = () => {
 };
 
 export const checkCronExpression = (cronExpression: string) => {
-  return http.request<ResponseData<Boolean>>(
+  return http.request<ResponseData<boolean>>(
     "post",
     `/fortune/recurring/bill/checkCronExpression?cronExpression=${encodeURIComponent(
       cronExpression

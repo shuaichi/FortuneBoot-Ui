@@ -6,7 +6,7 @@
       :groupOptions="groupOptions"
       :bookOptions="bookOptions"
       :accountOptions="accountOptions"
-      :billTypeOptions="billTypeOptions"
+      :billTypeOptions="[...billTypeOptions]"
       :categoryOptions="categoryOptions"
       :tagOptions="tagOptions"
       :payeeOptions="payeeOptions"
@@ -18,13 +18,16 @@
     <PureTableBar :title="tableTitle" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
+          v-if="canCurrentGroupActor"
           type="primary"
           :icon="useRenderIcon(AddFill)"
+          :disabled="!searchForm.bookId"
           @click="openDialog('add', null)"
         >
           新增账单
         </el-button>
         <el-button
+          v-if="canCurrentGroupActor"
           type="success"
           :icon="useRenderIcon(Upload)"
           :disabled="!searchForm.groupId"
@@ -72,30 +75,33 @@
           @sort-change="onSearch"
         >
           <template #operation="{ row }">
-            <el-button
-              link
-              type="success"
-              :disabled="row.billType === 4"
-              @click="openDialog('add', row)"
-            >
-              复制
-            </el-button>
-            <el-button
-              link
-              type="primary"
-              :disabled="row.billType === 4"
-              @click="openDialog('edit', row)"
-            >
-              编辑
-            </el-button>
-            <el-popconfirm
-              :title="`确认删除【${row.title}】账单？`"
-              @confirm="handleDelete(row)"
-            >
-              <template #reference>
-                <el-button link type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
+            <template v-if="canCurrentGroupActor">
+              <el-button
+                link
+                type="success"
+                :disabled="row.billType === 4"
+                @click="openDialog('add', row)"
+              >
+                复制
+              </el-button>
+              <el-button
+                link
+                type="primary"
+                :disabled="row.billType === 4"
+                @click="openDialog('edit', row)"
+              >
+                编辑
+              </el-button>
+              <el-popconfirm
+                :title="`确认删除【${row.title}】账单？`"
+                @confirm="handleDelete(row)"
+              >
+                <template #reference>
+                  <el-button link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+            <span v-else class="text-xs text-gray-400">只读</span>
           </template>
         </pure-table>
       </template>
@@ -119,12 +125,13 @@
       @success="onSearch"
     />
 
-    <GlobalAddBtn />
+    <GlobalAddBtn v-if="canCurrentGroupActor" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 import { emitter } from "@/utils/mitt";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
@@ -201,59 +208,87 @@ function handleExportCommand(command: "view" | "importable") {
   }
 }
 
-onMounted(async () => {
-  // 初始化分组
-  await initGroup();
-  // 初始化分组下的账本和账户
-  await initBookAndAccount();
-  // 查询账单数据
-  await onSearch();
-  // 初始化搜索表单下拉框
-  await initSearchSelect();
+const canCurrentGroupActor = computed(() => {
+  const currentGroup = groupOptions.value.find(
+    g => g.groupId === searchForm.groupId
+  );
+  return canGroupActorRole(currentGroup?.roleType);
+});
 
-  // 监听账单创建成功事件，刷新账单列表
-  emitter.on("billCreated", onSearch);
+const handleBillCreated = () => {
+  onSearch();
+};
+
+onMounted(async () => {
+  await initGroup();
+  await initBookAndAccount();
+  await onSearch();
+  await initSearchSelect();
+  emitter.on("billCreated", handleBillCreated);
+});
+
+onBeforeUnmount(() => {
+  emitter.off("billCreated", handleBillCreated);
 });
 
 const initGroup = async () => {
   const groupRes = await getEnableGroupList();
-  if (groupRes.data.length === 0) {
+  groupOptions.value = groupRes.data ?? [];
+  if (groupOptions.value.length === 0) {
     message("请先启用或创建分组");
+    searchForm.groupId = undefined;
+    return;
   }
-  groupOptions.value = groupRes.data;
-  // 获取 onMounted 时的分组 id
-  searchForm.groupId = await getMountedGroupId();
+  const mountedGroupId = await getMountedGroupId();
+  searchForm.groupId = groupOptions.value.some(
+    g => g.groupId === mountedGroupId
+  )
+    ? mountedGroupId
+    : groupOptions.value[0]?.groupId;
 };
 
 const getMountedGroupId = async () => {
   if (route.query.groupId) {
     return Number(route.query.groupId);
-  } else {
-    const defaultGroup = await getDefaultGroupId();
-    return defaultGroup.data;
   }
+  const defaultGroup = await getDefaultGroupId();
+  return defaultGroup.data;
 };
 
 // 初始化账本和账户
 const initBookAndAccount = async () => {
+  if (!searchForm.groupId) {
+    bookOptions.value = [];
+    accountOptions.value = [];
+    searchForm.bookId = undefined;
+    return;
+  }
   const [booksRes, accountsRes] = await Promise.all([
     getEnableBookList(searchForm.groupId),
     getEnableAccountList(searchForm.groupId)
   ]);
-  bookOptions.value = booksRes.data;
-  searchForm.bookId = groupOptions.value.find(
+  bookOptions.value = booksRes.data ?? [];
+  const defaultBookId = groupOptions.value.find(
     group => group.groupId === searchForm.groupId
   )?.defaultBookId;
-  accountOptions.value = accountsRes.data;
+  searchForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+    ? defaultBookId
+    : bookOptions.value[0]?.bookId;
+  accountOptions.value = accountsRes.data ?? [];
 
-  // 对账（如果 route 中有账户，则查询这个账户的数据）
   if (route.query.accountId) {
     searchForm.accountId = Number(route.query.accountId);
   }
 };
 
 const initSearchSelect = async () => {
-  // 查询账单分类、交易对象、标签、成员下拉框
+  if (!searchForm.bookId) {
+    categoryOptions.value = [];
+    payeeOptions.value = [];
+    tagOptions.value = [];
+    memberOptions.value = [];
+    return;
+  }
   const [categoryRes, payeeRes, tagRes, memberRes] = await Promise.all([
     getEnableCategoryList(searchForm.bookId, null),
     getEnablePayeeList(searchForm.bookId, null),

@@ -86,7 +86,11 @@
     <el-card shadow="never" class="table-card">
       <PureTableBar :columns="columns" @refresh="handleSearch">
         <template #buttons>
-          <el-button type="primary" @click="openCreateForm">
+          <el-button
+            v-if="canCreateOrder"
+            type="primary"
+            @click="openCreateForm"
+          >
             新建单据
           </el-button>
         </template>
@@ -277,6 +281,7 @@ const entryContext = ref<{
 
 const {
   loading,
+  canCreateOrder,
   dataList,
   summary,
   groupOptions,

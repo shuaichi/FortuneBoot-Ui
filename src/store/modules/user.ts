@@ -43,23 +43,22 @@ export const useUserStore = defineStore("ag-user", {
   actions: {
     /** 存储用户名 */
     SET_USERNAME(username: string) {
-      /** TODO 这里不是应该再进一步存到sessionStorage中吗 */
       this.username = username;
     },
-    /** 存储角色 */
     /** 存储昵称（即时更新，供导航展示） */
     SET_NICKNAME(nickname: string) {
-      if (process.env.NODE_ENV !== "production") {
-        console.debug("[UserStore] SET_NICKNAME", {
-          before: this.nickname,
-          after: nickname
-        });
-      }
       this.nickname = nickname ?? "";
       // 保持 currentUserInfo 内的昵称一致
       if (this.currentUserInfo) {
         this.currentUserInfo.nickname = this.nickname;
       }
+    },
+    /** 存储最新头像相对路径或 URL（供个人中心与顶栏即时同步） */
+    SET_AVATAR(avatar: string) {
+      if (!this.currentUserInfo) {
+        this.currentUserInfo = {};
+      }
+      this.currentUserInfo.avatar = avatar ?? "";
     },
     SET_ROLES(roles: Array<string>) {
       this.roles = roles;
@@ -120,7 +119,7 @@ export const useUserStore = defineStore("ag-user", {
         const apiUser = res?.data?.user;
         const nick = apiUser?.nickname ?? "";
         const uname = apiUser?.username ?? this.username;
-        this.currentUserInfo = apiUser;
+        this.currentUserInfo = apiUser ?? {};
         this.nickname = nick;
         this.username = uname;
       })();
@@ -132,6 +131,7 @@ export const useUserStore = defineStore("ag-user", {
       this.username = "";
       this.nickname = "";
       this.roles = [];
+      this.currentUserInfo = {};
       removeToken();
       useMultiTagsStoreHook().handleTags("equal", [...routerArrays]);
       resetRouter();

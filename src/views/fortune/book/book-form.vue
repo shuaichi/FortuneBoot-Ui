@@ -90,7 +90,8 @@
             />
           </el-form-item>
         </re-col>
-        <re-col :value="12" :xs="24" :sm="24">
+        <!-- 对齐后端 FortuneBookModel.loadModifyCommand：PUT /fortune/book/base/modify 不处理 enable，编辑态启停统一走列表标签 PATCH 接口 -->
+        <re-col v-if="props.type === 'add'" :value="12" :xs="24" :sm="24">
           <el-form-item label="启用状态">
             <el-switch
               v-model="formData.enable"
@@ -210,7 +211,7 @@
             <el-input
               v-model="formData.remark"
               type="textarea"
-              rows="4"
+              :rows="4"
               placeholder="请输入备注"
             />
           </el-form-item>
@@ -287,7 +288,6 @@ const rules: FormRules = {
   bookName: [{ required: true, message: "账本名称不能为空" }],
   groupId: [{ required: true, message: "所属分组不能为空" }],
   defaultCurrency: [{ required: true, message: "默认币种不能为空" }]
-  // sort: [{ required: true, message: "排序不能为空" }]
 };
 
 onMounted(async () => {
@@ -303,8 +303,8 @@ onMounted(async () => {
 watch(
   () => formData.groupId,
   async () => {
+    if (!formData.groupId) return;
     const enableAccountRes = await getEnableAccountList(formData.groupId);
-    console.log(enableAccountRes);
     canExpenseOptions.value = enableAccountRes.data.filter(
       item => item.canExpense
     );
@@ -323,6 +323,7 @@ watch(
 watch(
   () => formData.bookTemplate,
   async () => {
+    if (!formData.bookTemplate) return;
     const templateRemark = await getBookTemplateRemarkById(
       formData.bookTemplate
     );
@@ -339,6 +340,8 @@ function handleOpened() {
 }
 
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
     loading.value = true;
     if (props.type === "add") {
@@ -349,8 +352,10 @@ async function handleConfirm() {
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }

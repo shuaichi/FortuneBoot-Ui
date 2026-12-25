@@ -395,7 +395,10 @@ onMounted(async () => {
       getEnableGroupList(),
       getDefaultGroupId()
     ]);
-    isAmountVisible.value = displayConfigRes?.data === true;
+    // 后端 FortuneIncludeRest.getDisplayConfig 返回 ResponseDTO<String>("true"/"false")，需同时兼容字符串与布尔值
+    isAmountVisible.value =
+      displayConfigRes?.data === true ||
+      String(displayConfigRes?.data).toLowerCase() === "true";
     groupOptions.value = groupRes.data || [];
     if (groupOptions.value.length === 0) {
       message("请先启用或创建分组", { type: "warning" });

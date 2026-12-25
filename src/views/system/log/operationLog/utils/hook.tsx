@@ -14,24 +14,26 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { CommonUtils } from "@/utils/common";
 import type { PaginationProps } from "@pureadmin/table";
 
-const operationLogStatusMap =
-  useUserStoreHook().dictionaryMap["sysOperationLog.status"];
-const businessTypeMap =
-  useUserStoreHook().dictionaryMap["sysOperationLog.businessType"];
-
 export function useOperationLogHook() {
+  const getOperationStatusMeta = (val: unknown) =>
+    useUserStoreHook().dictionaryMap["sysOperationLog.status"]?.[String(val)];
+  const getBusinessTypeMeta = (val: unknown) =>
+    useUserStoreHook().dictionaryMap["sysOperationLog.businessType"]?.[
+      String(val)
+    ];
+
   const defaultSort: Sort = {
     prop: "operationTime",
     order: "descending"
   };
 
-  const pagination: PaginationProps = {
+  const pagination = reactive<PaginationProps>({
     total: 0,
     pageSize: 10,
     pageSizes: [10, 20, 50, 100],
     currentPage: 1,
     background: true
-  };
+  });
 
   const timeRange = ref([]);
 
@@ -86,10 +88,10 @@ export function useOperationLogHook() {
       cellRenderer: ({ row, props }) => (
         <el-tag
           size={props.size}
-          type={businessTypeMap[row.businessType].cssTag}
+          type={getBusinessTypeMeta(row.businessType)?.cssTag || "info"}
           effect="plain"
         >
-          {businessTypeMap[row.businessType].label}
+          {getBusinessTypeMeta(row.businessType)?.label ?? row.businessType}
         </el-tag>
       )
     },
@@ -115,10 +117,10 @@ export function useOperationLogHook() {
       cellRenderer: ({ row, props }) => (
         <el-tag
           size={props.size}
-          type={operationLogStatusMap[row.status].cssTag}
+          type={getOperationStatusMeta(row.status)?.cssTag || "info"}
           effect="plain"
         >
-          {operationLogStatusMap[row.status].label}
+          {getOperationStatusMeta(row.status)?.label ?? row.status}
         </el-tag>
       )
     },
@@ -197,7 +199,7 @@ export function useOperationLogHook() {
     CommonUtils.fillPaginationParams(searchFormParams, pagination);
     CommonUtils.fillTimeRangeParams(searchFormParams, timeRange.value);
 
-    exportOperationLogExcelApi(toRaw(searchFormParams), "操作日志.xls");
+    exportOperationLogExcelApi(toRaw(searchFormParams), "操作日志.xlsx");
   }
 
   async function handleDelete(row) {

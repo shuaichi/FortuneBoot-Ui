@@ -9,7 +9,7 @@
       <el-form-item label="所属分组：" prop="groupId">
         <el-select
           v-model="searchForm.groupId"
-          placeholder="请选择账本"
+          placeholder="请选择分组"
           filterable
         >
           <el-option
@@ -59,6 +59,7 @@
     <PureTableBar title="周期记账" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <el-button
+          v-if="canCurrentGroupActor"
           type="primary"
           :icon="useRenderIcon(AddFill)"
           @click="openDialog('add', null)"
@@ -88,14 +89,16 @@
         >
           <template #operation="{ row }">
             <el-button
+              v-if="canCurrentGroupActor"
               link
               type="primary"
-              @click="openDialog('edit', row)"
               :disabled="row.billType === 4"
+              @click="openDialog('edit', row)"
             >
               编辑
             </el-button>
             <el-popconfirm
+              v-if="canCurrentGroupActor"
               :title="`确认删除【${row.ruleName}】账单？`"
               @confirm="handleDelete(row)"
             >
@@ -121,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
 import { PureTableBar } from "@/components/RePureTableBar";
@@ -138,6 +141,7 @@ import {
 } from "@/api/fortune/group";
 import { message } from "@/utils/message";
 import { useRoute } from "vue-router";
+import { canGroupActorRole } from "@/utils/fortunePerm";
 
 /** 组件name最好和菜单表中的router_name一致 */
 defineOptions({
@@ -160,6 +164,7 @@ const {
   dataList,
   columns,
   loading,
+  canOperate,
   pagination,
   onSearch,
   handleDelete,
@@ -167,6 +172,21 @@ const {
   handleSizeChange,
   handleCurrentChange
 } = useHook();
+
+const canCurrentGroupActor = computed(() => {
+  const currentGroup = groupOptions.value?.find(
+    group => group.groupId === searchForm.groupId
+  );
+  return canGroupActorRole(currentGroup?.roleType);
+});
+
+watch(
+  canCurrentGroupActor,
+  val => {
+    canOperate.value = val;
+  },
+  { immediate: true }
+);
 
 onMounted(async () => {
   // 初始化分组
@@ -198,11 +218,19 @@ const getMountedGroupId = async () => {
 
 // 初始化账本和账户
 const initBook = async () => {
+  if (!searchForm.groupId) return;
   const booksRes = await getEnableBookList(searchForm.groupId);
-  bookOptions.value = booksRes.data;
-  searchForm.bookId = groupOptions.value.find(
+  bookOptions.value = booksRes.data ?? [];
+  if (bookOptions.value.length === 0) {
+    searchForm.bookId = undefined;
+    return;
+  }
+  const defaultBookId = groupOptions.value?.find(
     group => group.groupId === searchForm.groupId
-  ).defaultBookId;
+  )?.defaultBookId;
+  searchForm.bookId = bookOptions.value.some(b => b.bookId === defaultBookId)
+    ? defaultBookId
+    : bookOptions.value[0]?.bookId;
 };
 watch(
   () => searchForm.groupId,

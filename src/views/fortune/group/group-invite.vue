@@ -62,6 +62,7 @@ const emits = defineEmits<{
   (e: "success"): void;
 }>();
 const loading = ref(false);
+const formRef = ref();
 const visible = computed({
   get: () => props.modelValue,
   set: v => emits("update:modelValue", v)
@@ -91,14 +92,18 @@ const rules: FormRules = {
 };
 
 async function handleConfirm() {
+  const valid = await formRef.value?.validate().catch(() => false);
+  if (!valid) return;
   try {
     loading.value = true;
     await inviteUserApi(formData);
     message("操作成功", { type: "success" });
     visible.value = false;
     emits("success");
-  } catch (e) {
-    message(e.message || "操作失败", { type: "error" });
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      message(e.message || "操作失败", { type: "error" });
+    }
   } finally {
     loading.value = false;
   }

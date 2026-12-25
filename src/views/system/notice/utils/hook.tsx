@@ -19,22 +19,24 @@ import { reactive, ref, onMounted, h, toRaw } from "vue";
 import { useUserStoreHook } from "@/store/modules/user";
 import { CommonUtils } from "@/utils/common";
 
-const noticeTypeMap = useUserStoreHook().dictionaryMap["sysNotice.noticeType"];
-const noticeStatusMap = useUserStoreHook().dictionaryMap["sysNotice.status"];
-
 export function useNoticeHook() {
+  const getNoticeTypeMeta = (val: unknown) =>
+    useUserStoreHook().dictionaryMap["sysNotice.noticeType"]?.[String(val)];
+  const getNoticeStatusMeta = (val: unknown) =>
+    useUserStoreHook().dictionaryMap["sysNotice.status"]?.[String(val)];
+
   const defaultSort: Sort = {
     prop: "createTime",
     order: "descending"
   };
 
-  const pagination: PaginationProps = {
+  const pagination = reactive<PaginationProps>({
     total: 0,
     pageSize: 10,
     pageSizes: [10, 20, 50, 100],
     currentPage: 1,
     background: true
-  };
+  });
 
   const searchFormParams = reactive<SystemNoticeQuery>({
     noticeTitle: undefined,
@@ -85,10 +87,10 @@ export function useNoticeHook() {
       cellRenderer: ({ row, props }) => (
         <el-tag
           size={props.size}
-          type={noticeTypeMap[row.noticeType].cssTag}
+          type={getNoticeTypeMeta(row.noticeType)?.cssTag || "info"}
           effect="plain"
         >
-          {noticeTypeMap[row.noticeType].label}
+          {getNoticeTypeMeta(row.noticeType)?.label ?? row.noticeType}
         </el-tag>
       )
     },
@@ -99,10 +101,10 @@ export function useNoticeHook() {
       cellRenderer: ({ row, props }) => (
         <el-tag
           size={props.size}
-          type={noticeStatusMap[row.status].cssTag}
+          type={getNoticeStatusMeta(row.status)?.cssTag || "info"}
           effect="plain"
         >
-          {noticeStatusMap[row.status].label}
+          {getNoticeStatusMeta(row.status)?.label ?? row.status}
         </el-tag>
       )
     },
@@ -258,7 +260,7 @@ export function useNoticeHook() {
       draggable: true,
       fullscreenIcon: true,
       closeOnClickModal: false,
-      contentRenderer: () => h(editForm, { ref: formRef }),
+      contentRenderer: () => h(editForm as any, { ref: formRef }),
       beforeSure: (done, { options }) => {
         const formRuleRef = formRef.value.getFormRuleRef();
 
