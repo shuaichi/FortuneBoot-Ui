@@ -578,7 +578,7 @@
       </div>
 
       <!-- 右侧：定制控制与一键分享面板 -->
-      <div class="lg:col-span-5 space-y-4">
+      <div class="lg:col-span-5 flex flex-col gap-4">
         <div>
           <div class="text-xs font-semibold mb-1.5">1. 分享卡片模式</div>
           <el-radio-group v-model="mode" class="w-full">
@@ -700,22 +700,23 @@
         </div>
 
         <div
-          class="pt-2 space-y-2.5 border-t border-[var(--el-border-color-lighter)]"
+          class="pt-3.5 flex flex-col gap-3 border-t border-[var(--el-border-color-lighter)]"
         >
           <el-button
             type="primary"
             size="large"
-            class="w-full"
+            class="w-full !ml-0"
             :loading="exporting"
             :disabled="!snapshot || !snapshot.items?.length"
             @click="handleCopyToClipboard"
           >
             复制高清图片（直发微信 Ctrl+V / ⌘+V）
           </el-button>
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-2 gap-3 w-full">
             <el-button
               type="success"
               plain
+              class="w-full !ml-0"
               :loading="exporting"
               :disabled="!snapshot || !snapshot.items?.length"
               @click="handleDownloadPng"
@@ -725,6 +726,7 @@
             <el-button
               type="warning"
               plain
+              class="w-full !ml-0"
               :disabled="!snapshot || !snapshot.items?.length"
               @click="handlePrintVectorPdf"
             >

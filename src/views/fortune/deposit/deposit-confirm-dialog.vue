@@ -62,7 +62,7 @@
       <el-form
         ref="formRef"
         :model="formData"
-        label-width="105px"
+        label-width="116px"
         :rules="rules"
       >
         <el-form-item label="实际到账时间" prop="confirmDate">
@@ -94,10 +94,11 @@
         :sub-title="`末期利息与本金已全部自动回卡（${deposit?.bankAccountName || '关联储蓄卡'}）。是否立即基于原账户与机构发起续存？`"
       >
         <template #extra>
-          <div class="flex flex-col gap-2.5 w-full max-w-[380px] mx-auto">
+          <div class="flex flex-col gap-3 w-full max-w-[380px] mx-auto">
             <el-button
               type="primary"
               size="large"
+              class="w-full !ml-0"
               @click="handleTriggerRollover('PRINCIPAL_AND_INTEREST')"
             >
               一键续存：本息合计转存（{{
@@ -111,6 +112,7 @@
               type="success"
               plain
               size="large"
+              class="w-full !ml-0"
               @click="handleTriggerRollover('PRINCIPAL_ONLY')"
             >
               一键续存：仅本金续存（{{
@@ -120,7 +122,9 @@
                 )
               }}）
             </el-button>
-            <el-button @click="visible = false">暂不续存，完成关闭</el-button>
+            <el-button class="w-full !ml-0" @click="visible = false">
+              暂不续存，完成关闭
+            </el-button>
           </div>
         </template>
       </el-result>

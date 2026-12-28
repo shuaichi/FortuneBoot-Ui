@@ -452,63 +452,66 @@
 
           <template #operation="{ row }">
             <div class="inline-flex items-center justify-center gap-2">
-              <el-button link type="primary" @click="openDetail(row.depositId)">
+              <el-button
+                link
+                type="primary"
+                class="!ml-0"
+                @click="openDetail(row.depositId)"
+              >
                 详情
               </el-button>
               <el-button
+                v-if="canCurrentGroupActor"
                 link
-                type="success"
-                @click="openShareSingle(row.depositId)"
+                type="primary"
+                class="!ml-0"
+                @click="openEditModal(row)"
               >
-                电子存单
+                编辑
               </el-button>
-              <template v-if="canCurrentGroupActor">
-                <el-button link type="primary" @click="openEditModal(row)">
-                  编辑
-                </el-button>
-                <el-dropdown
-                  v-if="hasMoreRowActions(row)"
-                  trigger="click"
-                  @command="
-                    (cmd: 'earlyWithdraw' | 'rollover' | 'void') =>
-                      handleRowActionCommand(cmd, row)
-                  "
+              <el-dropdown
+                trigger="click"
+                @command="
+                  (cmd: DepositRowCommand) => handleRowActionCommand(cmd, row)
+                "
+              >
+                <el-button
+                  link
+                  type="primary"
+                  class="deposit-more-actions-trigger !ml-0"
                 >
-                  <el-button
-                    link
-                    type="primary"
-                    class="deposit-more-actions-trigger"
-                  >
-                    更多
-                    <el-icon class="el-icon--right"><MoreFilled /></el-icon>
-                  </el-button>
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item
-                        v-if="row.status === 1"
-                        command="earlyWithdraw"
+                  更多
+                  <el-icon class="el-icon--right"><MoreFilled /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="shareSingle">
+                      电子存单
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="canCurrentGroupActor && row.status === 1"
+                      command="earlyWithdraw"
+                    >
+                      提前支取
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="canCurrentGroupActor && row.status === 2"
+                      command="rollover"
+                    >
+                      到期续存
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="canCurrentGroupActor && row.cleanEditable"
+                      command="void"
+                      divided
+                    >
+                      <span class="text-[var(--el-color-danger)]"
+                        >作废存单</span
                       >
-                        提前支取
-                      </el-dropdown-item>
-                      <el-dropdown-item
-                        v-if="row.status === 2"
-                        command="rollover"
-                      >
-                        到期续存
-                      </el-dropdown-item>
-                      <el-dropdown-item
-                        v-if="row.cleanEditable"
-                        command="void"
-                        :divided="row.status === 1 || row.status === 2"
-                      >
-                        <span class="text-[var(--el-color-danger)]"
-                          >作废存单</span
-                        >
-                      </el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
-              </template>
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </div>
           </template>
         </pure-table>
@@ -772,7 +775,7 @@ const columns: TableColumnList = [
     label: "操作",
     slot: "operation",
     fixed: "right",
-    width: 220,
+    width: 156,
     showOverflowTooltip: false
   }
 ];
@@ -999,14 +1002,16 @@ function handleQuickConfirmReminder(rem: FortuneDepositReminderVo) {
   quickConfirmVisible.value = true;
 }
 
-function hasMoreRowActions(row: FortuneDepositListVo): boolean {
-  return Boolean(row.status === 1 || row.status === 2 || row.cleanEditable);
-}
+type DepositRowCommand = "shareSingle" | "earlyWithdraw" | "rollover" | "void";
 
 async function handleRowActionCommand(
-  cmd: "earlyWithdraw" | "rollover" | "void",
+  cmd: DepositRowCommand,
   row: FortuneDepositListVo
 ) {
+  if (cmd === "shareSingle") {
+    openShareSingle(row.depositId);
+    return;
+  }
   if (cmd === "earlyWithdraw") {
     openEarlyWithdrawModal(row);
     return;

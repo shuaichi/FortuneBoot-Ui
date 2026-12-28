@@ -149,15 +149,38 @@ describe("FortuneBoot v1.9.0 Manual Testing Fixes Suite", () => {
       expect(depositAddSrc).not.toContain('style="width: 140px"');
       expect(depositAddSrc).toContain('class="fortune-multiline-option"');
 
-      // 存单列表操作列使用 el-dropdown 承载提前支取/续存/作废，且移除 table-layout="auto"
+      // 存单列表操作列使用 el-dropdown 承载电子存单/提前支取/续存/作废，列宽紧凑 156，且移除 table-layout="auto"
       const depositIndexSrc = readFileSync(
         resolve(rootDir, "src/views/fortune/deposit/index.vue"),
         "utf-8"
       );
       expect(depositIndexSrc).not.toContain('table-layout="auto"');
       expect(depositIndexSrc).toContain("handleRowActionCommand");
+      expect(depositIndexSrc).toContain('command="shareSingle"');
       expect(depositIndexSrc).toContain('command="earlyWithdraw"');
       expect(depositIndexSrc).toContain('command="void"');
+      expect(depositIndexSrc).toContain("width: 156");
+
+      // 提前支取弹窗使用 720px 宽度 + 156px 标签宽度 + white-space: nowrap 防止「活期挂牌年利率(%)」折行
+      const earlyWithdrawSrc = readFileSync(
+        resolve(
+          rootDir,
+          "src/views/fortune/deposit/deposit-early-withdraw.vue"
+        ),
+        "utf-8"
+      );
+      expect(earlyWithdrawSrc).toContain('width="720px"');
+      expect(earlyWithdrawSrc).toContain('label-width="156px"');
+      expect(earlyWithdrawSrc).toContain("white-space: nowrap");
+
+      // 分享海报弹窗右下角两行导出按钮采用 flex-col gap-3 + grid-cols-2 gap-3 + !ml-0 消除上下紧贴与宽度错位
+      const shareModalSrc = readFileSync(
+        resolve(rootDir, "src/views/fortune/deposit/deposit-share-modal.vue"),
+        "utf-8"
+      );
+      expect(shareModalSrc).toContain("flex flex-col gap-3");
+      expect(shareModalSrc).toContain("grid grid-cols-2 gap-3 w-full");
+      expect(shareModalSrc).toContain('class="w-full !ml-0"');
 
       // 账单管理页已移除重复挂载的 GlobalAddBtn 及 table-layout="auto"
       const billIndexSrc = readFileSync(

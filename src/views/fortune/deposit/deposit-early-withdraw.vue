@@ -2,7 +2,7 @@
   <el-dialog
     v-model="visible"
     title="存单提前支取精算与结算"
-    width="660px"
+    width="720px"
     destroy-on-close
     append-to-body
   >
@@ -58,9 +58,9 @@
     <el-form
       ref="formRef"
       :model="formData"
-      label-width="140px"
+      label-width="156px"
       :rules="rules"
-      class="mb-3"
+      class="mb-3 early-withdraw-form"
     >
       <el-row :gutter="16">
         <el-col :span="12">
@@ -410,3 +410,11 @@ async function handleSubmit() {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.early-withdraw-form {
+  :deep(.el-form-item__label) {
+    white-space: nowrap;
+  }
+}
+</style>
