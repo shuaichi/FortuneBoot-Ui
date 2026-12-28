@@ -10,13 +10,25 @@
     @cancel="visible = false"
     @opened="handleOpened"
   >
+    <el-alert
+      v-if="isDepositDerivedBill"
+      type="info"
+      show-icon
+      :closable="false"
+      class="mb-4"
+      :title="`当前为存单派生流水（${depositPerm.roleLabel}），账本、类型、入账账户及确认/统计状态受存单子账本保护已锁定；可调整正数金额、分类、交易对象、时间、备注与附件。`"
+    />
     <el-form ref="formRef" :model="formData" label-width="120px" :rules="rules">
       <el-row :gutter="30">
         <re-col :value="12">
           <el-form-item prop="bookId" label="所属账本">
             <el-select
               v-model="formData.bookId"
-              :disabled="props.type === 'edit' || lockOrderContext"
+              :disabled="
+                props.type === 'edit' ||
+                lockOrderContext ||
+                isDepositDerivedBill
+              "
               filterable
               placeholder="请选择账本"
               style="width: 100%"
@@ -35,7 +47,11 @@
           <el-form-item prop="billType" label="交易类型">
             <el-select
               v-model="formData.billType"
-              :disabled="props.type === 'edit' || lockOrderContext"
+              :disabled="
+                props.type === 'edit' ||
+                lockOrderContext ||
+                isDepositDerivedBill
+              "
               filterable
               placeholder="请选择类型"
               style="width: 100%"
@@ -99,10 +115,11 @@
           >
             <el-select
               v-model="formData.accountId"
+              :disabled="isDepositDerivedBill"
               filterable
               placeholder="请选择账户"
               style="width: 100%"
-              clearable
+              :clearable="!isDepositDerivedBill"
             >
               <el-option
                 v-for="item in accountOptions"
@@ -137,12 +154,14 @@
               <el-input-number
                 v-model="item.amount"
                 :precision="2"
+                :min="isDepositDerivedBill ? 0.01 : undefined"
+                :disabled="isDepositDerivedBill && !depositPerm.allowEditAmount"
                 :controls="false"
                 style="width: 100%"
               />
             </el-form-item>
           </re-col>
-          <re-col :value="9">
+          <re-col :value="isDepositDerivedBill ? 12 : 9">
             <el-form-item
               label="分类"
               :prop="'categoryAmountPair.' + index + '.categoryId'"
@@ -181,7 +200,11 @@
               </el-tree-select>
             </el-form-item>
           </re-col>
-          <el-col :span="3" class="category-actions">
+          <el-col
+            v-if="!isDepositDerivedBill"
+            :span="3"
+            class="category-actions"
+          >
             <el-button type="text" @click="insertCategory(index)">
               添加
             </el-button>
@@ -279,6 +302,7 @@
           <el-form-item prop="amount" label="转出金额">
             <el-input
               v-model="formData.amount"
+              :disabled="isDepositDerivedBill"
               placeholder="请输入转出金额"
               clearable
               style="width: 100%"
@@ -289,10 +313,11 @@
           <el-form-item prop="toAccountId" label="转入账户">
             <el-select
               v-model="formData.toAccountId"
+              :disabled="isDepositDerivedBill"
               filterable
               placeholder="请选择转入账户"
               style="width: 100%"
-              clearable
+              :clearable="!isDepositDerivedBill"
             >
               <el-option
                 v-for="item in toAccountOptions"
@@ -457,6 +482,7 @@
           <el-form-item prop="confirm" label="确认状态">
             <el-switch
               v-model="formData.confirm"
+              :disabled="isDepositDerivedBill"
               active-text="已确认"
               inactive-text="未确认"
               inline-prompt
@@ -467,6 +493,7 @@
           <el-form-item prop="include" label="统计状态">
             <el-switch
               v-model="formData.include"
+              :disabled="isDepositDerivedBill"
               active-text="统计"
               inactive-text="不统计"
               inline-prompt
@@ -477,7 +504,7 @@
 
       <!-- 转账场景：附加费用/优惠（无分类，须选择账户方向） -->
       <el-form-item
-        v-if="formData.billType === 3"
+        v-if="formData.billType === 3 && !isDepositDerivedBill"
         label=" "
         class="extra-form-item"
       >
@@ -596,7 +623,6 @@ import VDialog from "@/components/VDialog/VDialog.vue";
 import ReCol from "@/components/ReCol";
 import {
   addBillApi,
-  AddBillCommand,
   BillExtraVo,
   BillVo,
   modifyBillApi
@@ -614,6 +640,7 @@ import {
   type GoodsKeeperOptionVo
 } from "@/api/fortune/goods-keeper";
 import { formatMoneyByCurrency } from "@/utils/currency";
+import { getDepositBillPermissions } from "@/utils/depositContract";
 import { Plus as PlusIcon } from "@element-plus/icons-vue";
 import { getFileByBillId } from "@/api/fortune/file";
 import dayjs from "dayjs";
@@ -688,6 +715,8 @@ interface BillFormData {
   tradeTime?: string;
   accountId?: OrderIdLike | null;
   orderId?: OrderIdLike | null;
+  depositId?: number | null;
+  depositBillRole?: string | null;
   goodsKeeperId?: number | null;
   amount?: string | null;
   convertedAmount?: number | null;
@@ -726,6 +755,17 @@ const formData = reactive<BillFormData>({
   categoryAmountPair: [{ categoryId: null, amount: null }],
   extras: []
 });
+
+const depositPerm = computed(() =>
+  props.type === "edit"
+    ? getDepositBillPermissions(
+        props.row?.depositBillRole,
+        props.row?.depositId
+      )
+    : getDepositBillPermissions(null, null)
+);
+
+const isDepositDerivedBill = computed(() => depositPerm.value.isDepositBill);
 
 const rules: FormRules = {
   bookId: [{ required: true, message: "请选择账本" }],
@@ -860,7 +900,10 @@ const showCategoryFields = computed(
   () => formData.billType !== 3 && !showMinimalAmountField.value
 );
 const showExtraFields = computed(
-  () => showCategoryFields.value && !isLinkedEntry.value
+  () =>
+    showCategoryFields.value &&
+    !isLinkedEntry.value &&
+    !isDepositDerivedBill.value
 );
 const showTagsAndMembers = computed(
   () => !showMinimalAmountField.value && formData.billType !== 3
@@ -870,7 +913,9 @@ const showPayeeField = computed(
 );
 const showGoodsKeeperField = computed(
   () =>
-    (formData.billType === 1 || formData.billType === 2) && !isLinkedEntry.value
+    (formData.billType === 1 || formData.billType === 2) &&
+    !isLinkedEntry.value &&
+    !isDepositDerivedBill.value
 );
 const currentBookCurrency = computed(() => {
   const targetId = formData.bookId ?? props.bookId;
@@ -967,7 +1012,7 @@ function warnLockedContext() {
 }
 
 async function handleBillTypeChange(type: number) {
-  if (lockOrderContext.value) {
+  if (lockOrderContext.value || isDepositDerivedBill.value) {
     warnLockedContext();
     return;
   }
@@ -976,7 +1021,7 @@ async function handleBillTypeChange(type: number) {
 }
 
 async function handleBookOrBillTypeChange() {
-  if (lockOrderContext.value) {
+  if (lockOrderContext.value || isDepositDerivedBill.value) {
     warnLockedContext();
     return;
   }
@@ -1160,6 +1205,8 @@ function resetEntryForm() {
     tradeTime: undefined,
     accountId: null,
     orderId: null,
+    depositId: null,
+    depositBillRole: null,
     goodsKeeperId: null,
     amount: null,
     convertedAmount: null,
@@ -1248,6 +1295,10 @@ async function handleOpened() {
 
   if (props.row) {
     Object.assign(formData, props.row);
+    if (props.type === "add") {
+      formData.depositId = null;
+      formData.depositBillRole = null;
+    }
     formData.amount =
       props.row.amount == null ? null : String(props.row.amount);
     formData.tagIdList = props.row.tagList
@@ -1256,7 +1307,6 @@ async function handleOpened() {
     formData.memberIdList = props.row.memberList
       ? props.row.memberList.map(item => item.memberId)
       : [];
-    // 不可变：创建新数组副本，避免修改原始 row.extras
     formData.extras = props.row.extras
       ? props.row.extras.map(e => ({ ...e }))
       : [];
@@ -1270,7 +1320,8 @@ async function handleOpened() {
     await Promise.all([
       initAccountOptions(),
       handleCategoryPayeeTagRefresh(),
-      refreshOrderOptions()
+      refreshOrderOptions(),
+      refreshGoodsKeeperOptions()
     ]);
     const fileRes = await getFileByBillId(props.row.billId);
     fileList.value = fileRes.data.map(file => ({
@@ -1355,7 +1406,6 @@ function insertCategory(index: number) {
 }
 
 function removeCategory(index: number) {
-  // 先记录将被删除分类对应的 categoryId，再清理同分类下的附加项
   const removedCategoryId =
     formData.categoryAmountPair[index]?.categoryId ?? null;
   formData.categoryAmountPair.splice(index, 1);
@@ -1388,13 +1438,7 @@ const accountSideOptions = [
   { label: "转入账户", value: ACCOUNT_SIDE.TO }
 ];
 
-/**
- * 添加一条附加费用/优惠
- * @param extraType 1=手续费，2=优惠
- * @param categoryId 关联的分类ID（来自 categoryAmountPair 行；转账场景为 null）
- */
 function addExtra(extraType: 1 | 2, categoryId: OrderIdLike | null) {
-  // 不可变：创建新数组并附加新对象
   const next = [
     ...(formData.extras ?? []),
     {
@@ -1408,10 +1452,6 @@ function addExtra(extraType: 1 | 2, categoryId: OrderIdLike | null) {
   formData.extras = next;
 }
 
-/**
- * 分类金额组行内"添加手续费/优惠"按钮处理器。
- * 若该行尚未选分类，则提示用户先选分类；否则追加一条附加项。
- */
 function handleAddExtra(extraType: 1 | 2, categoryId: OrderIdLike | null) {
   if (categoryId == null) {
     message("请先选择分类后，再添加手续费/优惠", { type: "warning" });
@@ -1421,11 +1461,9 @@ function handleAddExtra(extraType: 1 | 2, categoryId: OrderIdLike | null) {
 }
 
 function removeExtra(index: number) {
-  // 不可变：返回不包含该索引的新数组
   formData.extras = (formData.extras ?? []).filter((_, i) => i !== index);
 }
 
-/** 获取属于指定分类的附加项的真实索引列表（在 formData.extras 中的索引） */
 function getExtraIndexesByCategory(categoryId: OrderIdLike | null): number[] {
   const list = formData.extras ?? [];
   return list.reduce<number[]>((acc, extra, i) => {
@@ -1436,13 +1474,6 @@ function getExtraIndexesByCategory(categoryId: OrderIdLike | null): number[] {
   }, []);
 }
 
-/**
- * 提交前清理 extras：
- * - 过滤掉 amount 为空或 <= 0 的无效项
- * - 非转账：仅保留 categoryId 在当前分类金额组中的项（清理"孤儿"）
- * - 转账：categoryId 强制为 null，accountSide 必须填
- * 返回新数组，不修改入参（不可变）
- */
 function sanitizeExtrasForSubmit(
   extras: Array<{
     extraType?: number;
@@ -1464,7 +1495,6 @@ function sanitizeExtrasForSubmit(
     .filter(e => e && e.amount != null && Number(e.amount) > 0)
     .map(e => {
       if (billType === 3) {
-        // 不可变：返回新对象
         return {
           ...e,
           categoryId: null,
@@ -1578,6 +1608,20 @@ async function handleConfirm() {
       return;
     }
 
+    if (isDepositDerivedBill.value) {
+      if (!depositPerm.value.allowEdit) {
+        message(depositPerm.value.disableEditReason, { type: "warning" });
+        return;
+      }
+      const hasInvalidDepositAmount = (formData.categoryAmountPair ?? []).some(
+        pair => pair?.amount == null || Number(pair.amount) <= 0
+      );
+      if (hasInvalidDepositAmount) {
+        message("存单利息流水的金额必须大于 0", { type: "warning" });
+        return;
+      }
+    }
+
     if (!billTypeOptions.some(item => item.value === formData.billType)) {
       message("不支持的交易类型，请核对后再提交", { type: "error" });
       return;
@@ -1635,12 +1679,13 @@ async function handleConfirm() {
       formData.categoryAmountPair = [];
     }
 
-    // 清理孤儿附加项 + 标准化字段（不可变：构建新数组用于提交）
-    const cleanedExtras = sanitizeExtrasForSubmit(
-      formData.extras ?? [],
-      formData.categoryAmountPair ?? [],
-      formData.billType
-    );
+    const cleanedExtras = isDepositDerivedBill.value
+      ? []
+      : sanitizeExtrasForSubmit(
+          formData.extras ?? [],
+          formData.categoryAmountPair ?? [],
+          formData.billType
+        );
     let mutationResult:
       | Awaited<ReturnType<typeof addOrderEntryV2>>
       | Awaited<ReturnType<typeof modifyOrderEntryV2>>
@@ -1704,6 +1749,8 @@ async function handleConfirm() {
     } else {
       const submitPayload = {
         ...formData,
+        confirm: isDepositDerivedBill.value ? true : formData.confirm,
+        include: isDepositDerivedBill.value ? true : formData.include,
         goodsKeeperId: showGoodsKeeperField.value
           ? (formData.goodsKeeperId ?? null)
           : null,
@@ -1712,6 +1759,8 @@ async function handleConfirm() {
           formData.billType === 3 && typeof formData.amount === "string"
             ? Number(formData.amount)
             : formData.amount,
+        depositId: undefined,
+        depositBillRole: undefined,
         orderComponent: undefined,
         expectedVersion: undefined
       };
@@ -1760,6 +1809,8 @@ defineExpose({
   loading,
   expectedVersion,
   lockOrderContext,
+  isDepositDerivedBill,
+  depositPerm,
   showAccountField,
   showCategoryFields,
   showConfirmControls,
@@ -1793,7 +1844,6 @@ defineExpose({
   margin-bottom: 12px;
 }
 
-/* 让 form-item 的 label 占位但不显示文字，从而天然对齐到 label 右侧 */
 .extra-form-item :deep(.el-form-item__label) {
   visibility: hidden;
 }
@@ -1848,32 +1898,27 @@ defineExpose({
 
 .extra-row {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  padding: 8px 10px;
+  padding: 6px 8px;
   margin-top: 8px;
   background: #fff;
-  border: 1px solid var(--el-border-color-lighter, #ebeef5);
-  border-left-width: 3px;
   border-radius: 6px;
 }
 
 .extra-row--fee {
-  border-left-color: #e6a23c;
+  border-left: 3px solid #e6a23c;
 }
 
 .extra-row--discount {
-  border-left-color: #67c23a;
+  border-left: 3px solid #67c23a;
 }
 
 .extra-chip {
-  display: inline-flex;
   flex-shrink: 0;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
+  padding: 2px 8px;
   font-size: 12px;
+  font-weight: 500;
   border-radius: 4px;
 }
 
@@ -1888,19 +1933,21 @@ defineExpose({
 }
 
 .extra-amount {
+  flex-shrink: 0;
   width: 140px;
 }
 
 .extra-side {
-  width: 128px;
+  flex-shrink: 0;
+  width: 120px;
 }
 
 .extra-remark {
   flex: 1;
-  min-width: 180px;
+  min-width: 120px;
 }
 
 .extra-remove-btn {
-  margin-left: auto;
+  flex-shrink: 0;
 }
 </style>

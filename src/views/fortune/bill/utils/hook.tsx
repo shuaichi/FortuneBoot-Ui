@@ -20,6 +20,7 @@ import {
   getBillStatistics
 } from "@/api/fortune/include";
 import { getCurrencySymbol } from "@/utils/currency";
+import { getDepositBillPermissions } from "@/utils/depositContract";
 import { ACCOUNT_FALLBACK_ICON } from "@/utils/accountIcon";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import {
@@ -197,14 +198,30 @@ export function useHook() {
       prop: "bookName",
       width: 180,
       align: "left",
-      // 默认隐藏：账单列表已按当前账本过滤，逐行展示所属账本意义不大
-      // 用户如需查看，可在表格右上角「列设置」中自行勾选显示
       hide: true
     },
     {
       label: "标题",
       prop: "title",
-      width: 120
+      minWidth: 180,
+      cellRenderer: ({ row }) => {
+        const perm = getDepositBillPermissions(
+          row.depositBillRole,
+          row.depositId
+        );
+        return (
+          <div class="flex items-center gap-1.5 whitespace-nowrap">
+            <span class="min-w-0 truncate" title={row.title}>
+              {row.title || "-"}
+            </span>
+            {perm.isDepositBill ? (
+              <el-tag size="small" type="warning" effect="plain">
+                {perm.roleLabel}
+              </el-tag>
+            ) : null}
+          </div>
+        );
+      }
     },
     {
       label: "类型",
@@ -343,31 +360,43 @@ export function useHook() {
       label: "确认状态",
       prop: "confirm",
       width: 90,
-      cellRenderer: ({ row, props }) => (
-        <el-tag
-          size={props.size}
-          style={tagStyle.value(row.confirm ? 1 : 0)}
-          onClick={() => handleConfirmClick(row)}
-          class="cursor-pointer"
-        >
-          {row.confirm ? "已确认" : "未确认"}
-        </el-tag>
-      )
+      cellRenderer: ({ row, props }) => {
+        const perm = getDepositBillPermissions(
+          row.depositBillRole,
+          row.depositId
+        );
+        return (
+          <el-tag
+            size={props.size}
+            style={tagStyle.value(row.confirm ? 1 : 0)}
+            onClick={() => handleConfirmClick(row)}
+            class={perm.isDepositBill ? "cursor-not-allowed" : "cursor-pointer"}
+          >
+            {row.confirm ? "已确认" : "未确认"}
+          </el-tag>
+        );
+      }
     },
     {
       label: "统计状态",
       prop: "include",
       width: 90,
-      cellRenderer: ({ row, props }) => (
-        <el-tag
-          size={props.size}
-          style={tagStyle.value(row.include ? 1 : 0)}
-          onClick={() => handleIncludeClick(row)}
-          class="cursor-pointer"
-        >
-          {row.include ? "已统计" : "不统计"}
-        </el-tag>
-      )
+      cellRenderer: ({ row, props }) => {
+        const perm = getDepositBillPermissions(
+          row.depositBillRole,
+          row.depositId
+        );
+        return (
+          <el-tag
+            size={props.size}
+            style={tagStyle.value(row.include ? 1 : 0)}
+            onClick={() => handleIncludeClick(row)}
+            class={perm.isDepositBill ? "cursor-not-allowed" : "cursor-pointer"}
+          >
+            {row.include ? "已统计" : "不统计"}
+          </el-tag>
+        );
+      }
     },
     {
       label: "包含附件",
@@ -396,13 +425,11 @@ export function useHook() {
     }
     try {
       loading.value = true;
-      // 只有当 sort 参数存在（非 undefined）时，才处理排序逻辑
       if (sort) {
         if (sort.prop && sort.order) {
           searchForm.orderColumn = sort.prop;
           searchForm.orderDirection = sort.order;
         } else {
-          // 如果 sort 为 null (用户取消排序)，恢复默认排序
           searchForm.orderColumn = defaultSort.prop;
           searchForm.orderDirection = defaultSort.order;
         }
@@ -453,46 +480,48 @@ export function useHook() {
   }
 
   async function handleDelete(row) {
+    const perm = getDepositBillPermissions(row.depositBillRole, row.depositId);
+    if (!perm.allowDelete) {
+      message(perm.disableDeleteReason || "该笔存单派生流水不可删除", {
+        type: "warning"
+      });
+      return;
+    }
     try {
-      // 构建风险提示信息
-      const warnings: string[] = [];
-
-      if (row.confirm) {
-        warnings.push("已确认");
-      }
-
-      if (row.include) {
-        warnings.push("已统计");
-      }
-
-      if (row.hasFileDesc && row.hasFileDesc !== "无附件") {
-        warnings.push("包含附件");
-      }
-
-      // 构建提示消息
       let confirmMessage = `确定要删除【${row.title}】账单吗？`;
-      if (warnings.length > 0) {
-        confirmMessage = `该账单${warnings.join("、")}，删除后数据将无法恢复`;
-        if (row.hasFileDesc && row.hasFileDesc !== "无附件") {
-          confirmMessage += "，附件也将被清除";
+      if (perm.isDepositBill && perm.deleteConfirmHint) {
+        confirmMessage = perm.deleteConfirmHint;
+      } else {
+        const warnings: string[] = [];
+        if (row.confirm) {
+          warnings.push("已确认");
         }
-        confirmMessage += "。确定要删除吗？";
+        if (row.include) {
+          warnings.push("已统计");
+        }
+        if (row.hasFileDesc && row.hasFileDesc !== "无附件") {
+          warnings.push("包含附件");
+        }
+        if (warnings.length > 0) {
+          confirmMessage = `该账单${warnings.join("、")}，删除后数据将无法恢复`;
+          if (row.hasFileDesc && row.hasFileDesc !== "无附件") {
+            confirmMessage += "，附件也将被清除";
+          }
+          confirmMessage += "。确定要删除吗？";
+        }
       }
 
-      // 显示确认弹窗
       await ElMessageBox.confirm(confirmMessage, "删除确认", {
         confirmButtonText: "确定删除",
         cancelButtonText: "取消",
         type: "warning"
       });
 
-      // 执行删除
       loading.value = true;
       await deleteBillApi(row.bookId, row.billId);
       message(`已删除【${row.title}】账单`, { type: "success" });
       await onSearch();
     } catch (e) {
-      // 用户取消删除时不显示错误消息
       if (e !== "cancel" && e instanceof Error) {
         message(e.message || "删除失败", { type: "error" });
       }
@@ -502,6 +531,13 @@ export function useHook() {
   }
 
   async function handleConfirmClick(row) {
+    const perm = getDepositBillPermissions(row.depositBillRole, row.depositId);
+    if (perm.isDepositBill) {
+      message("存单派生流水的确认状态由存单模块统一托管，不可单独切换", {
+        type: "warning"
+      });
+      return;
+    }
     try {
       const action = row.confirm ? "取消确认" : "确认";
       await ElMessageBox.confirm(
@@ -524,6 +560,13 @@ export function useHook() {
   }
 
   async function handleIncludeClick(row) {
+    const perm = getDepositBillPermissions(row.depositBillRole, row.depositId);
+    if (perm.isDepositBill) {
+      message("存单派生流水的统计状态由存单模块统一托管，不可单独切换", {
+        type: "warning"
+      });
+      return;
+    }
     try {
       const action = row.include ? "排除统计" : "包含统计";
       await ElMessageBox.confirm(

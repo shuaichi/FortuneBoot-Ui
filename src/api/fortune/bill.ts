@@ -1,6 +1,7 @@
 import Axios, { type AxiosResponse } from "axios";
 import { http } from "@/utils/http";
 import type { TagVo } from "@/api/fortune/tag";
+import type { DepositBillRole } from "@/utils/depositContract";
 import { formatToken, getToken } from "@/utils/auth";
 
 const blobAxios = Axios.create({
@@ -72,6 +73,7 @@ export interface BillQuery extends BasePageQuery {
   accountId?: number;
   bookId?: number;
   goodsKeeperId?: number;
+  depositId?: number;
   billType?: number;
   title?: string;
   tradeTimeStartTime?: Date;
@@ -109,6 +111,10 @@ export interface BillVo {
   /** 9-12本金类流水金额；V2为十进制字符串 */
   amount?: number | string;
   orderId?: number | string;
+  /** 关联存单 ID（存单派生流水专属，非空时禁止绑定关联归物） */
+  depositId?: number | null;
+  /** 存单派生流水角色枚举（驱动编辑与删除权限控制） */
+  depositBillRole?: DepositBillRole | null;
   /** 关联同账本归物 ID（仅普通收支流水可绑定） */
   goodsKeeperId?: number | null;
   /** 关联归物名称 */

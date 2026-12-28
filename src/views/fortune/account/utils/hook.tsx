@@ -56,6 +56,11 @@ export function useHook() {
     background: true
   });
 
+  /**
+   * 【工程约束 / 防误报】
+   * `accountTypeOptions` 供 `account-form.vue` 新增/编辑账户下拉复用，因此仅保留可手工创建的 1~4 类账户，
+   * 避免前端暴露 AccountType=5（固定存款系统托管总账）手工创建入口；表格展示使用包含 5 的 `allAccountTypeOptions`。
+   */
   const accountTypeOptions = [
     { value: 1, label: "活期" },
     { value: 2, label: "信用" },
@@ -63,22 +68,41 @@ export function useHook() {
     { value: 4, label: "贷款" }
   ];
 
+  const allAccountTypeOptions = [
+    ...accountTypeOptions,
+    { value: 5, label: "固定存款" }
+  ];
+
+  function isManagedDepositGl(row?: AccountVo | null): boolean {
+    return Number(row?.accountType) === 5;
+  }
+
+  function notifyManagedDepositReadonly() {
+    message(
+      "固定存款总账账户由系统自动托管，不支持手动修改状态或余额，请前往「存单管理」操作",
+      { type: "warning" }
+    );
+  }
+
   const columns: TableColumnList = [
     {
       label: "账户名称",
       prop: "accountName",
-      width: 180,
+      minWidth: 210,
       align: "left",
       cellRenderer: ({ row }) => {
         const icon = getAccountIcon(row);
         return (
-          <div class="flex items-center whitespace-nowrap">
-            {icon ? (
-              <IconifyIconOnline icon={icon} class="mr-1 shrink-0" />
-            ) : null}
+          <div class="flex items-center gap-1.5 whitespace-nowrap">
+            {icon ? <IconifyIconOnline icon={icon} class="shrink-0" /> : null}
             <span class="min-w-0 truncate" title={row.accountName}>
               {row.accountName}
             </span>
+            {isManagedDepositGl(row) ? (
+              <el-tag size="small" type="warning" effect="plain">
+                系统托管总账
+              </el-tag>
+            ) : null}
           </div>
         );
       }
@@ -88,7 +112,7 @@ export function useHook() {
       prop: "accountType",
       width: 100,
       formatter: ({ accountType }) =>
-        accountTypeOptions.find(t => t.value === accountType)?.label
+        allAccountTypeOptions.find(t => t.value === accountType)?.label ?? "-"
     },
     {
       label: "币种",
@@ -100,19 +124,16 @@ export function useHook() {
       prop: "balance",
       width: 150,
       formatter: ({ balance, currencyCode }) => {
-        if (!balance) {
+        if (balance == null) {
           return "-";
         }
-        const formattedAmount = balance
-          .toString()
+        const formattedAmount = Number(balance)
+          .toFixed(2)
           .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        // 通过全局工具获取币种符号
         const symbol = getCurrencySymbol(currencyCode);
         if (symbol && symbol !== currencyCode) {
-          // 主要货币符号和金额之间无空格
           return `${symbol}${formattedAmount}`;
         } else if (currencyCode) {
-          // 货币编码和金额之间有空格
           return `${currencyCode} ${formattedAmount}`;
         } else {
           return formattedAmount;
@@ -130,13 +151,10 @@ export function useHook() {
         const formattedAmount = creditLimit
           .toString()
           .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        // 通过全局工具获取币种符号
         const symbol = getCurrencySymbol(currencyCode);
         if (symbol && symbol !== currencyCode) {
-          // 主要货币符号和金额之间无空格
           return `${symbol}${formattedAmount}`;
         } else if (currencyCode) {
-          // 货币编码和金额之间有空格
           return `${currencyCode} ${formattedAmount}`;
         } else {
           return formattedAmount;
@@ -176,7 +194,9 @@ export function useHook() {
           size={props.size}
           style={tagStyle.value(row.canExpense ? 1 : 0)}
           onClick={() => handleCanExpenseClick(row)}
-          class="cursor-pointer"
+          class={
+            isManagedDepositGl(row) ? "cursor-not-allowed" : "cursor-pointer"
+          }
         >
           {row.canExpense ? "可支出" : "不可支出"}
         </el-tag>
@@ -191,7 +211,9 @@ export function useHook() {
           size={props.size}
           style={tagStyle.value(row.canIncome ? 1 : 0)}
           onClick={() => handleCanIncomeClick(row)}
-          class="cursor-pointer"
+          class={
+            isManagedDepositGl(row) ? "cursor-not-allowed" : "cursor-pointer"
+          }
         >
           {row.canIncome ? "可收入" : "不可收入"}
         </el-tag>
@@ -206,7 +228,9 @@ export function useHook() {
           size={props.size}
           style={tagStyle.value(row.canTransferOut ? 1 : 0)}
           onClick={() => handleCanTransferOutClick(row)}
-          class="cursor-pointer"
+          class={
+            isManagedDepositGl(row) ? "cursor-not-allowed" : "cursor-pointer"
+          }
         >
           {row.canTransferOut ? "可转出" : "不可转出"}
         </el-tag>
@@ -221,7 +245,9 @@ export function useHook() {
           size={props.size}
           style={tagStyle.value(row.canTransferIn ? 1 : 0)}
           onClick={() => handleCanTransferInClick(row)}
-          class="cursor-pointer"
+          class={
+            isManagedDepositGl(row) ? "cursor-not-allowed" : "cursor-pointer"
+          }
         >
           {row.canTransferIn ? "可转入" : "不可转入"}
         </el-tag>
@@ -236,7 +262,9 @@ export function useHook() {
           size={props.size}
           style={tagStyle.value(row.include ? 1 : 0)}
           onClick={() => handleIncludeClick(row)}
-          class="cursor-pointer"
+          class={
+            isManagedDepositGl(row) ? "cursor-not-allowed" : "cursor-pointer"
+          }
         >
           {row.include ? "计入总资产" : "不计入总资产"}
         </el-tag>
@@ -251,7 +279,9 @@ export function useHook() {
           size={props.size}
           style={tagStyle.value(row.enable ? 1 : 0)}
           onClick={() => handleStatusClick(row)}
-          class="cursor-pointer"
+          class={
+            isManagedDepositGl(row) ? "cursor-not-allowed" : "cursor-pointer"
+          }
         >
           {row.enable ? "启用" : "停用"}
         </el-tag>
@@ -323,6 +353,10 @@ export function useHook() {
   }
 
   async function handleCanExpenseClick(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
       const action = row.canExpense ? "不可支出" : "可支出";
       await ElMessageBox.confirm(
@@ -347,6 +381,10 @@ export function useHook() {
   }
 
   async function handleCanIncomeClick(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
       const action = row.canIncome ? "不可收入" : "可收入";
       await ElMessageBox.confirm(
@@ -371,6 +409,10 @@ export function useHook() {
   }
 
   async function handleCanTransferOutClick(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
       const action = row.canTransferOut ? "不可转出" : "可转出";
       await ElMessageBox.confirm(
@@ -395,6 +437,10 @@ export function useHook() {
   }
 
   async function handleCanTransferInClick(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
       const action = row.canTransferIn ? "不可转入" : "可转入";
       await ElMessageBox.confirm(
@@ -419,6 +465,10 @@ export function useHook() {
   }
 
   async function handleIncludeClick(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
       const action = row.include ? "不计入" : "计入";
       await ElMessageBox.confirm(
@@ -443,6 +493,10 @@ export function useHook() {
   }
 
   async function handleStatusClick(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
       const action = row.enable ? "停用" : "启用";
       await ElMessageBox.confirm(
@@ -468,8 +522,11 @@ export function useHook() {
   }
 
   async function handleMove2RecycleBin(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     try {
-      // 根据账户余额情况显示不同的确认提示
       const confirmMessage =
         row.balance && row.balance !== 0
           ? "账户余额不为零，移入回收站后将从资产统计中排除，确认继续？"
@@ -486,7 +543,6 @@ export function useHook() {
       message(`已将【${row.accountName}】账户移入回收站`, { type: "success" });
       await onSearch();
     } catch (e) {
-      // 用户取消操作不显示错误信息
       if (e !== "cancel" && e instanceof Error) {
         message(e.message || "移入回收站失败", { type: "error" });
       }
@@ -524,7 +580,6 @@ export function useHook() {
   }
 
   function reconcileAccounts(row: AccountVo) {
-    console.log(row);
     router.push({
       path: "/fortune/bill/index",
       query: {
@@ -534,12 +589,27 @@ export function useHook() {
     });
   }
 
+  function goDepositManage() {
+    router.push({
+      path: "/fortune/deposit/index",
+      query: searchForm.groupId ? { groupId: searchForm.groupId } : undefined
+    });
+  }
+
   function openAdjustDialog(row: AccountVo) {
+    if (isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     currentRow.value = row;
     adjustVisible.value = true;
   }
 
   function openEditDialog(type: "add" | "edit", row: AccountVo) {
+    if (type === "edit" && isManagedDepositGl(row)) {
+      notifyManagedDepositReadonly();
+      return;
+    }
     opType.value = type;
     currentRow.value = row;
     modalVisible.value = true;
@@ -564,6 +634,7 @@ export function useHook() {
     handleSizeChange,
     handleCurrentChange,
     reconcileAccounts,
+    goDepositManage,
     openAdjustDialog,
     openEditDialog
   };

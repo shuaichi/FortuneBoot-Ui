@@ -79,12 +79,24 @@
               <el-button
                 link
                 type="success"
-                :disabled="row.billType === 4"
+                :disabled="
+                  row.billType === 4 || !resolveDepositPerm(row).allowCopy
+                "
                 @click="openDialog('add', row)"
               >
                 复制
               </el-button>
+              <el-tooltip
+                v-if="!resolveDepositPerm(row).allowEdit"
+                :content="resolveDepositPerm(row).disableEditReason"
+                placement="top"
+              >
+                <span>
+                  <el-button link type="primary" disabled> 编辑 </el-button>
+                </span>
+              </el-tooltip>
               <el-button
+                v-else
                 link
                 type="primary"
                 :disabled="row.billType === 4"
@@ -92,8 +104,21 @@
               >
                 编辑
               </el-button>
+              <el-tooltip
+                v-if="!resolveDepositPerm(row).allowDelete"
+                :content="resolveDepositPerm(row).disableDeleteReason"
+                placement="top"
+              >
+                <span>
+                  <el-button link type="danger" disabled> 删除 </el-button>
+                </span>
+              </el-tooltip>
               <el-popconfirm
-                :title="`确认删除【${row.title}】账单？`"
+                v-else
+                :title="
+                  resolveDepositPerm(row).deleteConfirmHint ||
+                  `确认删除【${row.title}】账单？`
+                "
                 @confirm="handleDelete(row)"
               >
                 <template #reference>
@@ -132,6 +157,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { canGroupActorRole } from "@/utils/fortunePerm";
+import { getDepositBillPermissions } from "@/utils/depositContract";
 import { emitter } from "@/utils/mitt";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
@@ -160,6 +186,7 @@ import { CategoryVo, getEnableCategoryList } from "@/api/fortune/category";
 import { getEnablePayeeList, PayeeVo } from "@/api/fortune/payee";
 import { getEnableTagList, TagVo } from "@/api/fortune/tag";
 import { getEnableMemberList, MemberVo } from "@/api/fortune/member";
+import type { BillVo } from "@/api/fortune/bill";
 
 /** 组件name最好和菜单表中的router_name一致 */
 defineOptions({
@@ -199,6 +226,10 @@ const {
   handleSizeChange,
   handleCurrentChange
 } = useHook();
+
+function resolveDepositPerm(row?: BillVo | null) {
+  return getDepositBillPermissions(row?.depositBillRole, row?.depositId);
+}
 
 function handleExportCommand(command: "view" | "importable") {
   if (command === "importable") {

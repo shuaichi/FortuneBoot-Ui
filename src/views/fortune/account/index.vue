@@ -19,8 +19,19 @@
         <el-radio-button :label="4" class="quarter-width"
           >贷 款
         </el-radio-button>
+        <el-radio-button :label="5" class="quarter-width"
+          >固定存款
+        </el-radio-button>
       </el-radio-group>
     </div>
+    <el-alert
+      v-if="searchForm.accountType === 5"
+      type="info"
+      show-icon
+      :closable="false"
+      class="mb-3"
+      title="固定存款（AccountType=5）为系统按币种自动托管的总账账户，实时余额恒等于该币种存续中存单本金之和，不支持手动增删改余额；请前往「存单管理」维护存单明细。"
+    />
     <div>
       <el-form
         ref="formRef"
@@ -49,7 +60,7 @@
         >
           <el-input
             v-model="searchForm.accountName"
-            placeholder="请输入账本名称"
+            placeholder="请输入账户名称"
             clearable
           />
         </el-form-item>
@@ -200,7 +211,15 @@
       >
         <template #buttons>
           <el-button
-            v-if="canCurrentGroupActor"
+            v-if="searchForm.accountType === 5"
+            type="primary"
+            plain
+            @click="goDepositManage()"
+          >
+            前往存单管理
+          </el-button>
+          <el-button
+            v-else-if="canCurrentGroupActor"
             type="primary"
             :icon="useRenderIcon(AddFill)"
             :disabled="!searchForm.groupId"
@@ -232,34 +251,44 @@
           >
             <!-- 操作列 -->
             <template #operation="{ row }">
-              <el-button
-                v-if="canCurrentGroupActor"
-                link
-                type="success"
-                @click="openAdjustDialog(row)"
-              >
-                余额调整
-              </el-button>
-              <el-button link type="primary" @click="reconcileAccounts(row)">
-                对账
-              </el-button>
-              <el-button
-                v-if="canCurrentGroupActor"
-                link
-                type="primary"
-                @click="openEditDialog('edit', row)"
-              >
-                编辑
-              </el-button>
-              <el-popconfirm
-                v-if="canCurrentGroupActor"
-                :title="`确认将【${row.accountName}】账户移入回收站？`"
-                @confirm="handleMove2RecycleBin(row)"
-              >
-                <template #reference>
-                  <el-button link type="danger">回收站</el-button>
-                </template>
-              </el-popconfirm>
+              <template v-if="row.accountType === 5">
+                <el-button link type="primary" @click="reconcileAccounts(row)">
+                  查看流水
+                </el-button>
+                <el-button link type="warning" @click="goDepositManage()">
+                  存单管理
+                </el-button>
+              </template>
+              <template v-else>
+                <el-button
+                  v-if="canCurrentGroupActor"
+                  link
+                  type="success"
+                  @click="openAdjustDialog(row)"
+                >
+                  余额调整
+                </el-button>
+                <el-button link type="primary" @click="reconcileAccounts(row)">
+                  对账
+                </el-button>
+                <el-button
+                  v-if="canCurrentGroupActor"
+                  link
+                  type="primary"
+                  @click="openEditDialog('edit', row)"
+                >
+                  编辑
+                </el-button>
+                <el-popconfirm
+                  v-if="canCurrentGroupActor"
+                  :title="`确认将【${row.accountName}】账户移入回收站？`"
+                  @confirm="handleMove2RecycleBin(row)"
+                >
+                  <template #reference>
+                    <el-button link type="danger">回收站</el-button>
+                  </template>
+                </el-popconfirm>
+              </template>
             </template>
           </pure-table>
         </template>
@@ -333,6 +362,7 @@ const {
   handleSizeChange,
   handleCurrentChange,
   reconcileAccounts,
+  goDepositManage,
   openAdjustDialog,
   openEditDialog
 } = useHook();
@@ -344,7 +374,7 @@ const canCurrentGroupActor = computed(() => {
   return canGroupActorRole(currentGroup?.roleType);
 });
 
-const { expanded, width, isVisible } = useResponsiveForm();
+const { expanded, isVisible } = useResponsiveForm();
 
 useFinanceOrderMutationEvents(() => {
   onSearch(barRef.value);

@@ -23,7 +23,8 @@
       <el-form-item v-show="isVisible(1)" label="账户类型：" prop="accountType">
         <el-select
           v-model="searchForm.accountType"
-          placeholder="请选择分组"
+          placeholder="请选择账户类型"
+          clearable
           filterable
         >
           <el-option
@@ -37,7 +38,7 @@
       <el-form-item v-show="isVisible(2)" label="账户名称：" prop="accountName">
         <el-input
           v-model="searchForm.accountName"
-          placeholder="请输入账本名称"
+          placeholder="请输入账户名称"
           clearable
         />
       </el-form-item>
@@ -85,7 +86,10 @@
         >
           <!-- 操作列 -->
           <template #operation="{ row }">
-            <template v-if="canManageRecycle">
+            <span v-if="row.accountType === 5" class="text-xs text-gray-400">
+              系统托管只读
+            </span>
+            <template v-else-if="canManageRecycle">
               <el-popconfirm
                 :title="`确认恢复【${row.accountName}】账户吗？`"
                 @confirm="handlePutBack(row)"
@@ -145,7 +149,8 @@ const accountTypeOptions = ref([
   { label: "活期", value: 1 },
   { label: "信用", value: 2 },
   { label: "资产", value: 3 },
-  { label: "贷款", value: 4 }
+  { label: "贷款", value: 4 },
+  { label: "固定存款", value: 5 }
 ]);
 const loading = ref(false);
 const dataList = ref<Array<AccountVo>>();
@@ -181,7 +186,7 @@ const columns: TableColumnList = [
     prop: "accountType",
     minWidth: 100,
     formatter: ({ accountType }) =>
-      accountTypeOptions.value.find(t => t.value === accountType)?.label
+      accountTypeOptions.value.find(t => t.value === accountType)?.label ?? "-"
   },
   {
     label: "币种",
@@ -200,10 +205,8 @@ const columns: TableColumnList = [
         .toString()
         .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-      // 通过全局工具获取币种符号
       const symbol = getCurrencySymbol(currencyCode);
 
-      // 有符号，则符号与金额之间不加空格；无符号但有代码，则"代码 金额"；都没有则仅金额
       if (symbol && symbol !== currencyCode) {
         return `${symbol} ${formattedAmount}`;
       } else if (currencyCode) {

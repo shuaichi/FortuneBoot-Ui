@@ -5,7 +5,8 @@ export const accountTypeOptions = [
   { value: 1, label: "活期" },
   { value: 2, label: "信用" },
   { value: 3, label: "资产" },
-  { value: 4, label: "贷款" }
+  { value: 4, label: "贷款" },
+  { value: 5, label: "固定存款" }
 ];
 
 export function getAccountTypeName(accountType: number): string {

@@ -5,12 +5,13 @@
  * 未自定义时按账户类型回退到默认图标，保证各业务页面展示一致。
  */
 
-/** 账户类型默认图标：1-活期 2-信用 3-资产 4-贷款 */
+/** 账户类型默认图标：1-活期 2-信用 3-资产 4-贷款 5-固定存款(系统托管总账) */
 export const ACCOUNT_TYPE_DEFAULT_ICON: Record<number, string> = {
   1: "ep:wallet",
   2: "ep:credit-card",
   3: "ep:coin",
-  4: "ep:money"
+  4: "ep:money",
+  5: "ri:safe-2-line"
 };
 
 /** 无法判断账户类型时的兜底图标 */
