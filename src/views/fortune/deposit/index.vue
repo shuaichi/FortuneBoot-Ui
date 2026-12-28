@@ -481,7 +481,6 @@
                   class="deposit-more-actions-trigger !ml-0"
                 >
                   更多
-                  <el-icon class="el-icon--right"><MoreFilled /></el-icon>
                 </el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
