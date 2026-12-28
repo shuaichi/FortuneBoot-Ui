@@ -34,6 +34,14 @@
           />
         </el-select>
       </el-form-item>
+      <el-form-item label="物品名称：" prop="goodsName">
+        <el-input
+          v-model="searchForm.goodsName"
+          placeholder="支持按名称模糊搜索"
+          clearable
+          @keyup.enter="onSearch"
+        />
+      </el-form-item>
       <el-form-item class="fortune-search-buttons">
         <el-button
           type="primary"
@@ -80,37 +88,59 @@
           @page-current-change="handleCurrentChange"
         >
           <template #operation="{ row }">
-            <el-button
-              v-if="canCurrentGroupActor && row.status === 1 && row.useByTimes"
-              class="reset-margin"
-              link
-              type="success"
-              :size="size"
-              @click="handleIncrementUsageApi(row)"
-            >
-              +1
-            </el-button>
-            <el-button
-              v-if="canCurrentGroupActor"
-              class="reset-margin"
-              link
-              type="primary"
-              :size="size"
-              @click="openFormDialog('modify', row)"
-            >
-              编辑
-            </el-button>
-            <el-popconfirm
-              v-if="canCurrentGroupActor"
-              :title="`确认删除【${row.goodsName}】这条数据？数据一旦删除，将不可恢复！`"
-              @confirm="handleRemoveGoodsKeeperApi(row)"
-            >
-              <template #reference>
-                <el-button class="reset-margin" link type="danger" :size="size">
-                  删除
-                </el-button>
-              </template>
-            </el-popconfirm>
+            <div class="op-btns">
+              <el-button
+                v-if="
+                  canCurrentGroupActor && row.status === 1 && row.useByTimes
+                "
+                class="reset-margin"
+                link
+                type="success"
+                :size="size"
+                @click="handleIncrementUsageApi(row)"
+              >
+                +1
+              </el-button>
+              <el-button
+                class="reset-margin"
+                link
+                type="success"
+                :size="size"
+                @click="openLinkedBills(row)"
+              >
+                {{
+                  row.linkedBillCount && row.linkedBillCount > 0
+                    ? `流水(${row.linkedBillCount})`
+                    : "流水"
+                }}
+              </el-button>
+              <el-button
+                v-if="canCurrentGroupActor"
+                class="reset-margin"
+                link
+                type="primary"
+                :size="size"
+                @click="openFormDialog('modify', row)"
+              >
+                编辑
+              </el-button>
+              <el-popconfirm
+                v-if="canCurrentGroupActor"
+                :title="`确认删除【${row.goodsName}】这条数据？数据一旦删除，将不可恢复！`"
+                @confirm="handleRemoveGoodsKeeperApi(row)"
+              >
+                <template #reference>
+                  <el-button
+                    class="reset-margin"
+                    link
+                    type="danger"
+                    :size="size"
+                  >
+                    删除
+                  </el-button>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </pure-table>
       </template>
@@ -124,6 +154,41 @@
       :book-id="searchForm.bookId"
       @success="onSearch"
     />
+
+    <el-dialog
+      v-model="linkedBillsVisible"
+      :title="
+        linkedBillsKeeperName
+          ? `关联流水 — ${linkedBillsKeeperName}`
+          : '关联流水'
+      "
+      width="80%"
+      top="5vh"
+      destroy-on-close
+      @close="closeLinkedBills"
+    >
+      <pure-table
+        border
+        align-whole="center"
+        showOverflowTooltip
+        table-layout="auto"
+        :loading="linkedBillsLoading"
+        adaptive
+        :data="linkedBillsData"
+        :columns="linkedBillsColumns"
+        :pagination="linkedBillsPagination"
+        :paginationSmall="false"
+        :header-cell-style="{
+          background: 'var(--el-table-row-hover-bg-color)',
+          color: 'var(--el-text-color-primary)'
+        }"
+        @page-size-change="handleLinkedBillsSizeChange"
+        @page-current-change="handleLinkedBillsCurrentChange"
+      />
+      <template #footer>
+        <el-button @click="closeLinkedBills">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -164,7 +229,17 @@ const {
   handleCurrentChange,
   handleSizeChange,
   handleIncrementUsageApi,
-  handleRemoveGoodsKeeperApi
+  handleRemoveGoodsKeeperApi,
+  linkedBillsVisible,
+  linkedBillsLoading,
+  linkedBillsData,
+  linkedBillsKeeperName,
+  linkedBillsPagination,
+  linkedBillsColumns,
+  openLinkedBills,
+  closeLinkedBills,
+  handleLinkedBillsSizeChange,
+  handleLinkedBillsCurrentChange
 } = useHook();
 
 watch(
@@ -195,5 +270,11 @@ watch(
 </script>
 
 <style scoped>
-/* 页面特有样式可以在这里添加 */
+.op-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
 </style>

@@ -416,6 +416,41 @@
             </el-select>
           </el-form-item>
         </re-col>
+        <re-col v-if="showGoodsKeeperField" :value="12">
+          <el-form-item prop="goodsKeeperId" label="关联归物">
+            <el-select
+              v-model="formData.goodsKeeperId"
+              filterable
+              clearable
+              placeholder="可选：关联该笔收支对应的归物"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="item in goodsKeeperOptions"
+                :key="item.goodsKeeperId"
+                :label="item.goodsName || `#${item.goodsKeeperId}`"
+                :value="item.goodsKeeperId"
+              >
+                <div class="flex items-center justify-between w-full gap-2">
+                  <span class="truncate">{{
+                    item.goodsName || `#${item.goodsKeeperId}`
+                  }}</span>
+                  <span
+                    class="text-xs text-[var(--el-text-color-secondary)] shrink-0"
+                  >
+                    净成本
+                    {{
+                      formatMoneyByCurrency(
+                        item.netTotalCost ?? item.price ?? 0,
+                        currentBookCurrency
+                      )
+                    }}
+                  </span>
+                </div>
+              </el-option>
+            </el-select>
+          </el-form-item>
+        </re-col>
       </el-row>
       <el-row :gutter="30">
         <re-col v-if="showConfirmControls" :value="12">
@@ -574,6 +609,11 @@ import { CategoryVo, getEnableCategoryList } from "@/api/fortune/category";
 import { getEnablePayeeList, PayeeVo } from "@/api/fortune/payee";
 import { getEnableTagList, TagVo } from "@/api/fortune/tag";
 import { getEnableMemberList, MemberVo } from "@/api/fortune/member";
+import {
+  getGoodsKeeperOptions,
+  type GoodsKeeperOptionVo
+} from "@/api/fortune/goods-keeper";
+import { formatMoneyByCurrency } from "@/utils/currency";
 import { Plus as PlusIcon } from "@element-plus/icons-vue";
 import { getFileByBillId } from "@/api/fortune/file";
 import dayjs from "dayjs";
@@ -648,6 +688,7 @@ interface BillFormData {
   tradeTime?: string;
   accountId?: OrderIdLike | null;
   orderId?: OrderIdLike | null;
+  goodsKeeperId?: number | null;
   amount?: string | null;
   convertedAmount?: number | null;
   tagIdList?: Array<OrderIdLike> | null;
@@ -679,6 +720,7 @@ const billTypeOptions = BILL_TYPE_OPTIONS.filter(item => item.value !== 4);
 
 const formData = reactive<BillFormData>({
   billType: 1,
+  goodsKeeperId: null,
   confirm: true,
   include: true,
   categoryAmountPair: [{ categoryId: null, amount: null }],
@@ -764,6 +806,7 @@ const categoryOptions = ref<Array<CategoryVo>>([]);
 const payeeOptions = ref<Array<PayeeVo>>();
 const tagOptions = ref<Array<TagVo>>();
 const memberOptions = ref<Array<MemberVo>>();
+const goodsKeeperOptions = ref<Array<GoodsKeeperOptionVo>>([]);
 const fileList = ref([]);
 const financeOrderOptions = ref<Array<OrderOptionVo>>([]);
 const orderOptionsReady = ref(false);
@@ -825,6 +868,17 @@ const showTagsAndMembers = computed(
 const showPayeeField = computed(
   () => !showMinimalAmountField.value && formData.billType !== 3
 );
+const showGoodsKeeperField = computed(
+  () =>
+    (formData.billType === 1 || formData.billType === 2) && !isLinkedEntry.value
+);
+const currentBookCurrency = computed(() => {
+  const targetId = formData.bookId ?? props.bookId;
+  const matched = bookOptions.value?.find(item =>
+    sameId(item.bookId, targetId)
+  );
+  return matched?.defaultCurrency || "CNY";
+});
 const showConfirmControls = computed(
   () => !showMinimalAmountField.value && !isWriteOff.value
 );
@@ -931,6 +985,7 @@ async function handleBookOrBillTypeChange() {
 
 async function refreshEntryForBookOrType() {
   formData.orderId = null;
+  formData.goodsKeeperId = null;
   formData.orderComponent = null;
   entryRequestIdState.value = null;
   financeOrderOptions.value = [];
@@ -971,7 +1026,8 @@ async function refreshEntryForBookOrType() {
   await Promise.all([
     initAccountOptions(),
     handleCategoryPayeeTagRefresh(),
-    refreshOrderOptions()
+    refreshOrderOptions(),
+    refreshGoodsKeeperOptions()
   ]);
 }
 
@@ -1055,6 +1111,48 @@ async function handleCategoryPayeeTagRefresh() {
   memberOptions.value = memberRes.data;
 }
 
+async function refreshGoodsKeeperOptions() {
+  const targetBookId = Number(formData.bookId ?? props.bookId);
+  if (
+    !showGoodsKeeperField.value ||
+    !Number.isFinite(targetBookId) ||
+    targetBookId <= 0
+  ) {
+    goodsKeeperOptions.value = [];
+    return;
+  }
+  try {
+    const res = await getGoodsKeeperOptions(targetBookId);
+    const list = Array.isArray(res?.data) ? [...res.data] : [];
+    if (
+      formData.goodsKeeperId != null &&
+      !list.some(
+        item => Number(item.goodsKeeperId) === Number(formData.goodsKeeperId)
+      )
+    ) {
+      list.push({
+        goodsKeeperId: Number(formData.goodsKeeperId),
+        goodsName: props.row?.goodsKeeperName || `#${formData.goodsKeeperId}`,
+        price: 0,
+        accumulatedCost: 0,
+        netTotalCost: 0
+      });
+    }
+    goodsKeeperOptions.value = list;
+  } catch {
+    goodsKeeperOptions.value =
+      formData.goodsKeeperId != null
+        ? [
+            {
+              goodsKeeperId: Number(formData.goodsKeeperId),
+              goodsName:
+                props.row?.goodsKeeperName || `#${formData.goodsKeeperId}`
+            }
+          ]
+        : [];
+  }
+}
+
 function resetEntryForm() {
   Object.assign(formData, {
     bookId: undefined,
@@ -1062,6 +1160,7 @@ function resetEntryForm() {
     tradeTime: undefined,
     accountId: null,
     orderId: null,
+    goodsKeeperId: null,
     amount: null,
     convertedAmount: null,
     tagIdList: [],
@@ -1078,6 +1177,7 @@ function resetEntryForm() {
   });
   entryRequestIdState.value = null;
   financeOrderOptions.value = [];
+  goodsKeeperOptions.value = [];
   orderOptionsReady.value = false;
 }
 
@@ -1135,7 +1235,8 @@ async function initializeContextForm() {
   await Promise.all([
     initAccountOptions(),
     handleCategoryPayeeTagRefresh(),
-    refreshOrderOptions()
+    refreshOrderOptions(),
+    refreshGoodsKeeperOptions()
   ]);
 }
 
@@ -1194,7 +1295,11 @@ async function handleOpened() {
     const bookRes = await getBookById(Number(props.bookId));
     formData.accountId = bookRes.data.defaultExpenseAccountId;
     orderOptionsReady.value = true;
-    await Promise.all([initAccountOptions(), handleCategoryPayeeTagRefresh()]);
+    await Promise.all([
+      initAccountOptions(),
+      handleCategoryPayeeTagRefresh(),
+      refreshGoodsKeeperOptions()
+    ]);
   }
 }
 
@@ -1599,6 +1704,9 @@ async function handleConfirm() {
     } else {
       const submitPayload = {
         ...formData,
+        goodsKeeperId: showGoodsKeeperField.value
+          ? (formData.goodsKeeperId ?? null)
+          : null,
         extras: cleanedExtras,
         amount:
           formData.billType === 3 && typeof formData.amount === "string"
@@ -1660,6 +1768,8 @@ defineExpose({
   showMinimalAmountField,
   showOrderField,
   showPayeeField,
+  showGoodsKeeperField,
+  goodsKeeperOptions,
   showTagsAndMembers,
   handleConfirm,
   handleOpened,

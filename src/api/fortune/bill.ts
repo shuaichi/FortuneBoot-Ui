@@ -30,6 +30,7 @@ export interface AddBillCommand {
   tradeTime?: string;
   accountId?: number;
   orderId?: number;
+  goodsKeeperId?: number | null;
   amount?: number;
   convertedAmount?: number;
   tagIdList?: Array<number>;
@@ -70,6 +71,7 @@ export interface BillQuery extends BasePageQuery {
   groupId?: number;
   accountId?: number;
   bookId?: number;
+  goodsKeeperId?: number;
   billType?: number;
   title?: string;
   tradeTimeStartTime?: Date;
@@ -107,6 +109,10 @@ export interface BillVo {
   /** 9-12本金类流水金额；V2为十进制字符串 */
   amount?: number | string;
   orderId?: number | string;
+  /** 关联同账本归物 ID（仅普通收支流水可绑定） */
+  goodsKeeperId?: number | null;
+  /** 关联归物名称 */
+  goodsKeeperName?: string;
   categoryAmountPair?: Array<{
     categoryId?: number;
     categoryName: string;
@@ -124,6 +130,7 @@ export interface BillVo {
   hasFile?: boolean;
   confirm?: boolean;
   include?: boolean;
+  remark?: string;
   extras?: Array<BillExtraVo>;
   /** 单据组件（关联流水）：PRINCIPAL / INTEREST / FEE / WRITE_OFF */
   orderComponent?: "PRINCIPAL" | "INTEREST" | "FEE" | "WRITE_OFF";

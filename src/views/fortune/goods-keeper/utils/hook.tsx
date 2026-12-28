@@ -3,6 +3,7 @@ import { message } from "@/utils/message";
 import type { PaginationProps } from "@pureadmin/table";
 import {
   getFortuneGoodsKeeperPage,
+  getGoodsKeeperBills,
   getGoodsKeeperStatistics,
   incrementGoodsKeeperUsageApi,
   type GoodsKeeperQuery,
@@ -10,6 +11,7 @@ import {
   type GoodsKeeperVo,
   removeGoodsKeeperApi
 } from "@/api/fortune/goods-keeper";
+import type { BillVo } from "@/api/fortune/bill";
 import {
   getDefaultGroupId,
   getEnableGroupList,
@@ -17,6 +19,7 @@ import {
 } from "@/api/fortune/group";
 import { type BookVo, getEnableBookList } from "@/api/fortune/book";
 import { canGroupActorRole } from "@/utils/fortunePerm";
+import { formatMoneyByCurrency } from "@/utils/currency";
 
 export function useHook() {
   const loading = ref(true);
@@ -40,6 +43,13 @@ export function useHook() {
       group => group.groupId === searchForm.groupId
     );
     return canGroupActorRole(currentGroup?.roleType);
+  });
+
+  const currentBookCurrency = computed(() => {
+    const currentBook = bookOptions.value?.find(
+      book => book.bookId === searchForm.bookId
+    );
+    return currentBook?.defaultCurrency || "CNY";
   });
 
   onMounted(async () => {
@@ -70,15 +80,21 @@ export function useHook() {
   });
 
   const tableTitle = computed(() => {
-    return `归物　|　总资产：${
-      goodsKeeperStatistics.value?.allPrice ?? 0
-    }元　|　总日均成本：${
-      goodsKeeperStatistics.value?.allDailyPrice ?? 0
-    }元　|　在役资产：${
-      goodsKeeperStatistics.value?.activePrice ?? 0
-    }元　|　在役日均成本：${
-      goodsKeeperStatistics.value?.activeDailyPrice ?? 0
-    }元`;
+    const ccy = currentBookCurrency.value;
+    const stats = goodsKeeperStatistics.value;
+    return `归物　|　总净成本：${formatMoneyByCurrency(
+      stats?.allPrice ?? 0,
+      ccy
+    )}　|　总日均成本：${formatMoneyByCurrency(
+      stats?.allDailyPrice ?? 0,
+      ccy
+    )}　|　在役净成本：${formatMoneyByCurrency(
+      stats?.activePrice ?? 0,
+      ccy
+    )}　|　在役日均成本：${formatMoneyByCurrency(
+      stats?.activeDailyPrice ?? 0,
+      ccy
+    )}`;
   });
 
   async function onSearch() {
@@ -170,6 +186,127 @@ export function useHook() {
     }
   }
 
+  // ===== 关联流水弹窗 =====
+  const linkedBillsVisible = ref(false);
+  const linkedBillsLoading = ref(false);
+  const linkedBillsData = ref<Array<BillVo>>([]);
+  const linkedBillsBookId = ref<number>();
+  const linkedBillsKeeperId = ref<number>();
+  const linkedBillsKeeperName = ref<string>("");
+  const linkedBillsPagination = reactive<PaginationProps>({
+    total: 0,
+    pageSize: 10,
+    pageSizes: [10, 20, 50, 100],
+    currentPage: 1,
+    background: true
+  });
+
+  const billTypeLabel = (t?: number | string) => {
+    if (t === 1 || t === "1") return "支出";
+    if (t === 2 || t === "2") return "收入";
+    if (t === 3 || t === "3") return "转账";
+    return String(t ?? "-");
+  };
+
+  const formatLinkedAmount = (row: BillVo) => {
+    const raw = Number(row.amount ?? 0);
+    const signed = row.billType === 1 ? -Math.abs(raw) : Math.abs(raw);
+    return formatMoneyByCurrency(
+      signed,
+      row.currencyCode || currentBookCurrency.value,
+      {
+        showPlus: row.billType === 2
+      }
+    );
+  };
+
+  const formatLinkedCategory = (row: BillVo) => {
+    const list = row.categoryAmountPair;
+    if (!Array.isArray(list) || list.length === 0) return "-";
+    return list
+      .map(c => c.categoryName)
+      .filter(Boolean)
+      .join("、");
+  };
+
+  const linkedBillsColumns: TableColumnList = [
+    { label: "交易时间", prop: "tradeTime", minWidth: 165 },
+    {
+      label: "类型",
+      prop: "billType",
+      width: 90,
+      cellRenderer: ({ row }) => billTypeLabel(row.billType)
+    },
+    { label: "标题", prop: "title", minWidth: 150 },
+    {
+      label: "金额",
+      prop: "amount",
+      minWidth: 130,
+      cellRenderer: ({ row }) => formatLinkedAmount(row)
+    },
+    {
+      label: "确认状态",
+      prop: "confirm",
+      width: 120,
+      cellRenderer: ({ row }) =>
+        row.confirm ? "已确认（计入）" : "未确认（不计入）"
+    },
+    {
+      label: "分类",
+      prop: "categoryAmountPair",
+      minWidth: 140,
+      cellRenderer: ({ row }) => formatLinkedCategory(row)
+    },
+    { label: "账户", prop: "accountName", minWidth: 120 },
+    { label: "备注", prop: "remark", minWidth: 160 }
+  ];
+
+  async function loadLinkedBills(page = 1) {
+    if (!linkedBillsBookId.value || !linkedBillsKeeperId.value) return;
+    linkedBillsLoading.value = true;
+    try {
+      const res = await getGoodsKeeperBills(
+        linkedBillsBookId.value,
+        linkedBillsKeeperId.value,
+        {
+          pageNum: page,
+          pageSize: linkedBillsPagination.pageSize,
+          bookId: linkedBillsBookId.value
+        }
+      );
+      linkedBillsData.value = res.data.rows ?? [];
+      linkedBillsPagination.total = res.data.total ?? 0;
+      linkedBillsPagination.currentPage = page;
+    } finally {
+      linkedBillsLoading.value = false;
+    }
+  }
+
+  async function openLinkedBills(row: GoodsKeeperVo) {
+    linkedBillsBookId.value = row.bookId;
+    linkedBillsKeeperId.value = row.goodsKeeperId;
+    linkedBillsKeeperName.value = row.goodsName || "";
+    linkedBillsVisible.value = true;
+    await loadLinkedBills(1);
+  }
+
+  function closeLinkedBills() {
+    linkedBillsVisible.value = false;
+    linkedBillsData.value = [];
+    linkedBillsKeeperName.value = "";
+    linkedBillsPagination.currentPage = 1;
+    linkedBillsPagination.total = 0;
+  }
+
+  async function handleLinkedBillsSizeChange(pageSize: number) {
+    linkedBillsPagination.pageSize = pageSize;
+    await loadLinkedBills(1);
+  }
+
+  async function handleLinkedBillsCurrentChange(currentPage: number) {
+    await loadLinkedBills(currentPage);
+  }
+
   const columns: TableColumnList = [
     {
       label: "物品",
@@ -178,24 +315,52 @@ export function useHook() {
       align: "left"
     },
     {
-      label: "日均成本",
+      label: "日均/次均成本",
       prop: "dailyAverageCost",
-      width: 100
+      minWidth: 125,
+      cellRenderer: ({ row }) =>
+        formatMoneyByCurrency(
+          row.dailyAverageCost ?? 0,
+          currentBookCurrency.value
+        )
     },
     {
-      label: "价格",
+      label: "综合净成本",
+      prop: "netTotalCost",
+      minWidth: 120,
+      cellRenderer: ({ row }) =>
+        formatMoneyByCurrency(
+          row.netTotalCost ?? row.price ?? 0,
+          currentBookCurrency.value
+        )
+    },
+    {
+      label: "购入原价",
       prop: "price",
-      minWidth: 100
+      minWidth: 110,
+      cellRenderer: ({ row }) =>
+        formatMoneyByCurrency(row.price ?? 0, currentBookCurrency.value)
+    },
+    {
+      label: "关联净投入",
+      prop: "accumulatedCost",
+      minWidth: 120,
+      cellRenderer: ({ row }) => {
+        const acc = Number(row.accumulatedCost ?? 0);
+        return formatMoneyByCurrency(acc, currentBookCurrency.value, {
+          showPlus: acc > 0
+        });
+      }
     },
     {
       label: "持有时间（天）",
       prop: "holdingTime",
-      minWidth: 140
+      minWidth: 130
     },
     {
       label: "购买日期",
       prop: "purchaseDate",
-      minWidth: 100
+      minWidth: 110
     },
     {
       label: "分类",
@@ -210,7 +375,7 @@ export function useHook() {
     {
       label: "保修日期",
       prop: "warrantyDate",
-      minWidth: 100
+      minWidth: 110
     },
     {
       label: "是否过保",
@@ -235,12 +400,16 @@ export function useHook() {
     {
       label: "退役日期",
       prop: "retiredDate",
-      minWidth: 100
+      minWidth: 110
     },
     {
       label: "出售价格",
       prop: "soldPrice",
-      minWidth: 100
+      minWidth: 110,
+      cellRenderer: ({ row }) =>
+        row.soldPrice == null
+          ? "-"
+          : formatMoneyByCurrency(row.soldPrice, currentBookCurrency.value)
     },
     {
       label: "备注",
@@ -250,7 +419,7 @@ export function useHook() {
     {
       label: "操作",
       fixed: "right",
-      width: 160,
+      width: 210,
       slot: "operation"
     }
   ];
@@ -259,6 +428,7 @@ export function useHook() {
     loading,
     groupOptions,
     bookOptions,
+    currentBookCurrency,
     columns,
     dataList,
     defaultGroupId,
@@ -275,6 +445,16 @@ export function useHook() {
     handleIncrementUsageApi,
     handleRemoveGoodsKeeperApi,
     handleSizeChange,
-    handleCurrentChange
+    handleCurrentChange,
+    linkedBillsVisible,
+    linkedBillsLoading,
+    linkedBillsData,
+    linkedBillsKeeperName,
+    linkedBillsPagination,
+    linkedBillsColumns,
+    openLinkedBills,
+    closeLinkedBills,
+    handleLinkedBillsSizeChange,
+    handleLinkedBillsCurrentChange
   };
 }

@@ -46,7 +46,7 @@
       </el-row>
       <el-row :gutter="30">
         <re-col :value="12">
-          <el-form-item prop="price" label="价格" required>
+          <el-form-item prop="price" label="购入原价" required>
             <el-input-number
               v-model="formData.price"
               :precision="2"
@@ -200,6 +200,14 @@
           </el-form-item>
         </re-col>
       </el-row>
+      <el-alert
+        v-if="showSoldDoubleCountWarning"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="mb-4 sold-double-count-alert"
+        title="防双计提醒：该归物已关联收入类回血流水（已自动冲减「关联净投入」）。若二手售出回款已通过关联收入账单入账，此处「出售价格」建议填 0，避免在综合净成本中重复扣减。"
+      />
       <el-row :gutter="30">
         <re-col :value="24">
           <el-form-item prop="remark" label="备注">
@@ -351,6 +359,17 @@ const formData = reactive<AddGoodsKeeperCommand | ModifyGoodsKeeperCommand>({
   useByTimes: false,
   status: 1
 });
+
+/**
+ * 【防双计交互保护】当归物已关联收入类回血账单（hasLinkedIncome=true）且用户将状态置为「已出售(3)」并填写 >0 的出售价格时，
+ * 提示用户避免二手回款同时在「关联净投入」和「出售价格」两侧被重复扣减。
+ */
+const showSoldDoubleCountWarning = computed(
+  () =>
+    formData.status === 3 &&
+    Number(formData.soldPrice ?? 0) > 0 &&
+    Boolean(props.row?.hasLinkedIncome)
+);
 
 function handleStatusChange(val: number) {
   if (val === 1) {
@@ -649,4 +668,10 @@ const rules: FormRules = {
     }
   ]
 };
+
+defineExpose({
+  formData,
+  showSoldDoubleCountWarning,
+  handleStatusChange
+});
 </script>

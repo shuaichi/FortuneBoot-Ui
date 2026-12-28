@@ -1,5 +1,6 @@
 import { http } from "@/utils/http";
 import type { FileVo } from "@/api/fortune/file";
+import type { BillQuery, BillVo } from "@/api/fortune/bill";
 
 export interface GoodsKeeperQuery extends BasePageQuery {
   pageNum?: number;
@@ -17,7 +18,16 @@ export interface GoodsKeeperVo {
   categoryName?: string;
   tagId?: number;
   tagName?: string;
+  /** 购入原价 */
   price?: number;
+  /** 关联有效已确认流水折算净投入（Σ支出 - Σ收入） */
+  accumulatedCost?: number;
+  /** 物品全周期综合净成本（price + accumulatedCost - soldDeduction） */
+  netTotalCost?: number;
+  /** 关联有效已确认流水笔数 */
+  linkedBillCount?: number;
+  /** 是否已关联收入类回血流水（供切换已出售填写售出价时防双计提醒） */
+  hasLinkedIncome?: boolean;
   purchaseDate?: string;
   holdingTime?: number;
   warrantyDate?: string;
@@ -33,6 +43,16 @@ export interface GoodsKeeperVo {
   hasFile?: boolean;
   fileList?: Array<FileVo>;
   dailyAverageCost?: number | string;
+}
+
+/** 归物下拉选项（附实时多币种折算后的关联净投入与综合净成本） */
+export interface GoodsKeeperOptionVo {
+  goodsKeeperId: number;
+  goodsName?: string;
+  status?: number;
+  price?: number;
+  accumulatedCost?: number;
+  netTotalCost?: number;
 }
 
 export interface GoodsKeeperUsageIncrementVo {
@@ -82,6 +102,27 @@ export function getGoodsKeeperStatistics(bookId: number) {
   return http.request<ResponseData<goodsKeeperStatistics>>(
     "get",
     `/fortune/goods/keeper/${bookId}/getGoodsKeeperStatistics`
+  );
+}
+
+export function getGoodsKeeperOptions(bookId: number) {
+  return http.request<ResponseData<Array<GoodsKeeperOptionVo>>>(
+    "get",
+    `/fortune/goods/keeper/${bookId}/options`
+  );
+}
+
+export function getGoodsKeeperBills(
+  bookId: number,
+  goodsKeeperId: number,
+  params?: BillQuery
+) {
+  return http.request<ResponseData<PageDTO<BillVo>>>(
+    "get",
+    `/fortune/goods/keeper/${bookId}/${goodsKeeperId}/bills`,
+    {
+      params
+    }
   );
 }
 
