@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
     <!--  底部  -->
     <div class="flex items-center justify-center h-full">
       <div class="flex flex-col items-center justify-center mb-3">
-        <span>Copyright © 2025-2025 FortuneBoot All Rights Reserved. </span>
+        <span>Copyright © 2025-2026 FortuneBoot All Rights Reserved. </span>
         <span>
           <el-link
             href="https://beian.miit.gov.cn"
@@ -363,7 +363,7 @@ onBeforeUnmount(() => {
             type="primary"
             >{{ icp }}
           </el-link>
-          | version： 1.8.2 | api-version： {{ apiVersion }}
+          | version： 1.9.0 | api-version： {{ apiVersion }}
         </span>
       </div>
     </div>

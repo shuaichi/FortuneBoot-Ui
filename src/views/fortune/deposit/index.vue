@@ -614,7 +614,7 @@ import DepositConfirmDialog, {
 } from "./deposit-confirm-dialog.vue";
 import type { ShareRenderMode } from "./utils/posterRenderer";
 
-/** 与 V1.9.1__deposit_menu.sql router_name 严格对齐 */
+/** 与 V1.9.0__upgrade_v1_9_0.sql router_name 严格对齐 */
 defineOptions({
   name: "FortuneDeposit"
 });
