@@ -29,11 +29,12 @@ export const billTypeOptions = [
   { value: 12, label: "归还" }
 ];
 
-/** 支出与收入在统计报表中的语义颜色 */
-export const EXPENSE_COLOR = "#67C23A";
+/** 支出与收入默认语义色（默认红收绿支 mode_a，动态响应式配色请使用 useFinanceColor） */
+export const EXPENSE_COLOR = "#157330";
 export const EXPENSE_LIGHT_COLOR = "#E8F5E9";
-export const INCOME_COLOR = "#F56C6C";
+export const INCOME_COLOR = "#C91F16";
 export const INCOME_LIGHT_COLOR = "#FDECEC";
+export { useFinanceColor } from "@/utils/financeColor";
 
 /** 概览周期类型 */
 export const periodTypeOptions = [

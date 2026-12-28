@@ -3,7 +3,7 @@
     <!-- 顶部 4 卡核心资产概览 -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
       <div
-        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-4 shadow-sm"
+        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-3 shadow-sm"
       >
         <div
           class="flex items-center justify-between text-xs text-[var(--el-text-color-secondary)]"
@@ -38,7 +38,7 @@
           </el-popover>
         </div>
         <div
-          class="text-2xl font-bold font-mono mt-1.5 text-[var(--el-color-primary)]"
+          class="text-xl font-bold font-mono mt-1 text-[var(--el-color-primary)]"
         >
           {{
             formatMoneyByCurrency(
@@ -60,12 +60,12 @@
       </div>
 
       <div
-        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-4 shadow-sm"
+        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-3 shadow-sm"
       >
         <div class="text-xs text-[var(--el-text-color-secondary)]">
           存续综合加权年化利率
         </div>
-        <div class="text-2xl font-bold font-mono mt-1.5">
+        <div class="text-xl font-bold font-mono mt-1">
           {{ formatAnnualRate(overview?.weightedAvgAnnualRate ?? 0) }}
         </div>
         <div class="text-xs text-[var(--el-text-color-secondary)] mt-1">
@@ -74,12 +74,15 @@
       </div>
 
       <div
-        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-4 shadow-sm"
+        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-3 shadow-sm"
       >
         <div class="text-xs text-[var(--el-text-color-secondary)]">
           存续预计总利息 ({{ overviewBookCurrency }})
         </div>
-        <div class="text-2xl font-bold font-mono mt-1.5 text-emerald-600">
+        <div
+          class="text-xl font-bold font-mono mt-1"
+          style="color: var(--fortune-income-color)"
+        >
           {{
             formatMoneyByCurrency(
               overview?.expectedActiveInterestConverted ?? 0,
@@ -98,12 +101,12 @@
       </div>
 
       <div
-        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-4 shadow-sm"
+        class="rounded-xl bg-bg_color border border-[var(--el-border-color-lighter)] p-3 shadow-sm"
       >
         <div class="text-xs text-[var(--el-text-color-secondary)]">
           未来 30 天到期规模
         </div>
-        <div class="text-2xl font-bold font-mono mt-1.5 text-amber-600">
+        <div class="text-xl font-bold font-mono mt-1 text-amber-600">
           {{
             formatMoneyByCurrency(
               overview?.upcoming30dMaturityAmountConverted ?? 0,
@@ -150,7 +153,10 @@
             <span class="text-gray-600">
               第 {{ rem.seq }} 期 · 计划日 {{ rem.dueDate }}
             </span>
-            <span class="font-mono text-emerald-700 font-semibold">
+            <span
+              class="font-mono font-semibold"
+              style="color: var(--fortune-income-color)"
+            >
               利息
               {{ formatMoneyByCurrency(rem.interestAmount, rem.currencyCode) }}
             </span>
@@ -191,7 +197,7 @@
       :model="searchForm"
       class="search-form bg-bg_color w-[99/100] pl-8 pr-8 pt-[12px] fortune-grid-form rounded-xl"
     >
-      <el-form-item label="所属分组：">
+      <el-form-item v-show="isVisible(0)" label="所属分组：">
         <el-select
           v-model="selectedGroupId"
           filterable
@@ -206,7 +212,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="所属账本：">
+      <el-form-item v-show="isVisible(1)" label="所属账本：">
         <el-select
           v-model="searchForm.bookId"
           filterable
@@ -221,7 +227,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="存单状态：">
+      <el-form-item v-show="isVisible(2)" label="存单状态：">
         <el-select v-model="searchForm.status" clearable placeholder="全部状态">
           <el-option
             v-for="st in DEPOSIT_STATUS_OPTIONS"
@@ -231,7 +237,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="存单名称：">
+      <el-form-item v-show="isVisible(3)" label="存单名称：">
         <el-input
           v-model="searchForm.depositName"
           clearable
@@ -239,7 +245,7 @@
           @keyup.enter="onSearch"
         />
       </el-form-item>
-      <el-form-item label="关联账户：">
+      <el-form-item v-show="isVisible(4)" label="关联账户：">
         <el-select
           v-model="searchForm.bankAccountId"
           clearable
@@ -254,7 +260,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="发卡机构：">
+      <el-form-item v-show="isVisible(5)" label="发卡机构：">
         <el-select
           v-model="searchForm.payeeId"
           clearable
@@ -269,7 +275,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="币种：">
+      <el-form-item v-show="isVisible(6)" label="币种：">
         <el-input
           v-model="searchForm.currencyCode"
           clearable
@@ -277,19 +283,13 @@
           placeholder="如 CNY / USD"
         />
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetSearch">
-          重置
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        v-model:expanded="expanded"
+        :loading="loading"
+        :show-expand="canExpand"
+        @search="onSearch"
+        @reset="resetSearch"
+      />
     </el-form>
 
     <!-- 存单台账主表格 -->
@@ -345,7 +345,6 @@
           border
           align-whole="center"
           showOverflowTooltip
-          table-layout="auto"
           :loading="loading"
           :size="size"
           adaptive
@@ -423,7 +422,10 @@
           <template #interestProgress="{ row }">
             <div class="text-xs">
               <div class="font-mono">
-                <span class="text-emerald-600 font-semibold">
+                <span
+                  class="font-semibold"
+                  style="color: var(--fortune-income-color)"
+                >
                   {{
                     formatMoneyByCurrency(
                       row.receivedInterest,
@@ -449,46 +451,65 @@
           </template>
 
           <template #operation="{ row }">
-            <el-button link type="primary" @click="openDetail(row.depositId)">
-              详情
-            </el-button>
-            <el-button
-              link
-              type="success"
-              @click="openShareSingle(row.depositId)"
-            >
-              电子存单
-            </el-button>
-            <template v-if="canCurrentGroupActor">
-              <el-button link type="primary" @click="openEditModal(row)">
-                编辑
+            <div class="inline-flex items-center justify-center gap-2">
+              <el-button link type="primary" @click="openDetail(row.depositId)">
+                详情
               </el-button>
               <el-button
-                v-if="row.status === 1"
-                link
-                type="warning"
-                @click="openEarlyWithdrawModal(row)"
-              >
-                提前支取
-              </el-button>
-              <el-button
-                v-if="row.status === 2"
                 link
                 type="success"
-                @click="handleRowRollover(row)"
+                @click="openShareSingle(row.depositId)"
               >
-                续存
+                电子存单
               </el-button>
-              <el-popconfirm
-                v-if="row.cleanEditable"
-                :title="`确认作废存单【${row.depositName}】并自动回滚建单本金流水吗？`"
-                @confirm="handleVoidDeposit(row)"
-              >
-                <template #reference>
-                  <el-button link type="danger">作废</el-button>
-                </template>
-              </el-popconfirm>
-            </template>
+              <template v-if="canCurrentGroupActor">
+                <el-button link type="primary" @click="openEditModal(row)">
+                  编辑
+                </el-button>
+                <el-dropdown
+                  v-if="hasMoreRowActions(row)"
+                  trigger="click"
+                  @command="
+                    (cmd: 'earlyWithdraw' | 'rollover' | 'void') =>
+                      handleRowActionCommand(cmd, row)
+                  "
+                >
+                  <el-button
+                    link
+                    type="primary"
+                    class="deposit-more-actions-trigger"
+                  >
+                    更多
+                    <el-icon class="el-icon--right"><MoreFilled /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item
+                        v-if="row.status === 1"
+                        command="earlyWithdraw"
+                      >
+                        提前支取
+                      </el-dropdown-item>
+                      <el-dropdown-item
+                        v-if="row.status === 2"
+                        command="rollover"
+                      >
+                        到期续存
+                      </el-dropdown-item>
+                      <el-dropdown-item
+                        v-if="row.cleanEditable"
+                        command="void"
+                        :divided="row.status === 1 || row.status === 2"
+                      >
+                        <span class="text-[var(--el-color-danger)]"
+                          >作废存单</span
+                        >
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </template>
+            </div>
           </template>
         </pure-table>
       </template>
@@ -568,12 +589,13 @@ import { useRoute } from "vue-router";
 import dayjs from "dayjs";
 import PureTable from "@pureadmin/table";
 import { PureTableBar } from "@/components/RePureTableBar";
+import { ElMessageBox } from "element-plus";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import Download from "@iconify-icons/ep/download";
-import { ArrowDown } from "@element-plus/icons-vue";
+import { ArrowDown, MoreFilled } from "@element-plus/icons-vue";
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
+import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
 
 import {
   exportDepositHumanExcelApi,
@@ -620,6 +642,7 @@ defineOptions({
 });
 
 const route = useRoute();
+const { expanded, canExpand, isVisible } = useResponsiveForm(7);
 const loading = ref(false);
 const selectedGroupId = ref<number>();
 const groupOptions = ref<GroupVo[]>([]);
@@ -701,49 +724,56 @@ const columns: TableColumnList = [
     prop: "depositName",
     slot: "depositName",
     minWidth: 230,
-    align: "left"
+    align: "left",
+    showOverflowTooltip: false
   },
   {
     label: "状态",
     prop: "status",
     slot: "status",
-    width: 105
+    width: 100,
+    showOverflowTooltip: false
   },
   {
     label: "存入本金",
     prop: "principal",
     slot: "principal",
-    minWidth: 145,
+    minWidth: 140,
     align: "right"
   },
   {
     label: "年利率 / 基准",
     prop: "annualRate",
     slot: "annualRate",
-    minWidth: 145
+    minWidth: 145,
+    showOverflowTooltip: false
   },
   {
     label: "起存 / 到期日",
     prop: "maturityDate",
     slot: "termRange",
-    minWidth: 205
+    minWidth: 200,
+    showOverflowTooltip: false
   },
   {
     label: "已落袋 / 预计总利息",
     prop: "totalInterest",
     slot: "interestProgress",
-    minWidth: 195
+    minWidth: 190,
+    showOverflowTooltip: false
   },
   {
     label: "备注",
     prop: "remark",
-    minWidth: 140
+    minWidth: 140,
+    align: "left"
   },
   {
     label: "操作",
     slot: "operation",
     fixed: "right",
-    width: 245
+    width: 220,
+    showOverflowTooltip: false
   }
 ];
 
@@ -967,6 +997,40 @@ function handleQuickConfirmReminder(rem: FortuneDepositReminderVo) {
     principalAmount: rem.principalAmount
   };
   quickConfirmVisible.value = true;
+}
+
+function hasMoreRowActions(row: FortuneDepositListVo): boolean {
+  return Boolean(row.status === 1 || row.status === 2 || row.cleanEditable);
+}
+
+async function handleRowActionCommand(
+  cmd: "earlyWithdraw" | "rollover" | "void",
+  row: FortuneDepositListVo
+) {
+  if (cmd === "earlyWithdraw") {
+    openEarlyWithdrawModal(row);
+    return;
+  }
+  if (cmd === "rollover") {
+    handleRowRollover(row);
+    return;
+  }
+  if (cmd === "void") {
+    try {
+      await ElMessageBox.confirm(
+        `确认作废存单【${row.depositName}】并自动回滚建单本金流水吗？`,
+        "作废存单确认",
+        {
+          type: "warning",
+          confirmButtonText: "确认作废",
+          cancelButtonText: "取消"
+        }
+      );
+      await handleVoidDeposit(row);
+    } catch {
+      // 用户取消作废
+    }
+  }
 }
 
 function handleRowRollover(row: FortuneDepositListVo) {

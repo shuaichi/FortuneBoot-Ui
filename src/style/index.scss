@@ -19,6 +19,19 @@
   --sidebar-logo: #002140;
   --menu-title-hover: #fff;
   --menu-active-before: #4091f7;
+
+  /* 全站收支语义色默认值：红收绿支（mode_a 国内默认，运行时由 financeColor.ts 动态接管） */
+  --fortune-income-color: #c91f16;
+  --fortune-expense-color: #157330;
+  --fortune-income-bg: #fdecec;
+  --fortune-expense-bg: #e8f5e9;
+}
+
+html.dark {
+  --fortune-income-color: #ff6961;
+  --fortune-expense-color: #34d364;
+  --fortune-income-bg: rgb(255 105 97 / 16%);
+  --fortune-expense-bg: rgb(52 211 100 / 16%);
 }
 
 /* 灰色模式 */

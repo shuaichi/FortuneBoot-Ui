@@ -182,26 +182,13 @@
           </el-select>
         </el-form-item>
         <!-- 其他搜索条件 -->
-        <el-form-item class="fortune-search-buttons">
-          <el-button
-            type="primary"
-            :icon="useRenderIcon(Search)"
-            :loading="loading"
-            @click="
-              () => {
-                onSearch(barRef);
-              }
-            "
-          >
-            搜索
-          </el-button>
-          <el-button :icon="useRenderIcon(Refresh)" @click="resetForm()">
-            重置
-          </el-button>
-          <el-button type="text" @click="expanded = !expanded">
-            {{ expanded ? "收起" : "展开" }}
-          </el-button>
-        </el-form-item>
+        <FortuneSearchActions
+          v-model:expanded="expanded"
+          :loading="loading"
+          :show-expand="canExpand"
+          @search="onSearch(barRef)"
+          @reset="resetForm()"
+        />
       </el-form>
       <PureTableBar
         ref="barRef"
@@ -312,6 +299,7 @@
 </template>
 
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { useHook } from "./utils/hook";
 import PureTable from "@pureadmin/table";
 import { computed, ref } from "vue";
@@ -319,8 +307,6 @@ import { canGroupActorRole } from "@/utils/fortunePerm";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
 import { PureTableBar } from "@/components/RePureTableBar";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import AccountForm from "@/views/fortune/account/account-form.vue";
 import BalanceAdjust from "@/views/fortune/account/balance-adjust.vue";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
@@ -374,7 +360,7 @@ const canCurrentGroupActor = computed(() => {
   return canGroupActorRole(currentGroup?.roleType);
 });
 
-const { expanded, isVisible } = useResponsiveForm();
+const { expanded, canExpand, isVisible } = useResponsiveForm(9);
 
 useFinanceOrderMutationEvents(() => {
   onSearch(barRef.value);

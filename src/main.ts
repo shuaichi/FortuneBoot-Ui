@@ -7,6 +7,7 @@ import { createApp, type Directive } from "vue";
 import { MotionPlugin } from "@vueuse/motion";
 // import { useEcharts } from "@/plugins/echarts";
 import { injectResponsiveStorage } from "@/utils/responsive";
+import { initFinanceColorSystem } from "@/utils/financeColor";
 
 import Table from "@pureadmin/table";
 import PureDescriptions from "@pureadmin/descriptions";
@@ -22,6 +23,9 @@ import "element-plus/dist/index.css";
 import "./assets/iconfont/iconfont.js";
 import "./assets/iconfont/iconfont.css";
 import "@/components/VDialog/dialog.css";
+
+// 启动阶段立即初始化四模式收支配色（默认红收绿支 mode_a）
+initFinanceColorSystem();
 
 const app = createApp(App);
 
@@ -55,6 +59,7 @@ getServerConfig(app).then(async config => {
   app.use(router);
   await router.isReady();
   injectResponsiveStorage(app, config);
+  initFinanceColorSystem();
   setupStore(app);
   app
     .use(MotionPlugin)

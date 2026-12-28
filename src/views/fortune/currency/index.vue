@@ -36,19 +36,12 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm">
-          重置
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        :loading="loading"
+        :expandable="false"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar title="汇率列表" :columns="columns" @refresh="onSearch">
       <template #buttons>
@@ -84,13 +77,13 @@
   </div>
 </template>
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { computed } from "vue";
 import { useHook } from "./utils/hook";
 import PureTable from "@pureadmin/table";
 import PureTableBar from "@/components/RePureTableBar/src/bar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { hasSuperAdminPermission } from "@/utils/fortunePerm";
-import Search from "@iconify-icons/ri/search-line";
 import Refresh from "@iconify-icons/ep/refresh";
 
 /** 组件name最好和菜单表中的router_name一致 */

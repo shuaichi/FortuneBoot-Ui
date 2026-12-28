@@ -133,7 +133,17 @@
                   :key="opt.value"
                   :label="opt.label"
                   :value="opt.value"
-                />
+                  class="fortune-multiline-option"
+                >
+                  <div class="flex flex-col gap-0.5">
+                    <span class="text-sm leading-snug">{{ opt.label }}</span>
+                    <span
+                      class="text-xs leading-snug text-[var(--el-text-color-secondary)]"
+                    >
+                      {{ opt.desc }}
+                    </span>
+                  </div>
+                </el-option>
               </el-select>
             </el-form-item>
           </el-col>
@@ -153,13 +163,32 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="存期(月)" prop="termMonths">
-              <el-input-number
-                v-model="formData.termMonths"
-                :disabled="!isCleanEditable"
-                :min="1"
-                :max="240"
-                style="width: 100%"
-              />
+              <div class="w-full">
+                <el-input-number
+                  v-model="formData.termMonths"
+                  :disabled="!isCleanEditable"
+                  :min="1"
+                  :max="240"
+                  style="width: 100%"
+                />
+                <div
+                  v-if="isCleanEditable"
+                  class="mt-2 flex flex-wrap gap-1.5 leading-normal"
+                >
+                  <el-tag
+                    v-for="p in DEPOSIT_TERM_PRESETS"
+                    :key="p.months"
+                    size="small"
+                    class="cursor-pointer"
+                    :effect="
+                      formData.termMonths === p.months ? 'dark' : 'plain'
+                    "
+                    @click="formData.termMonths = p.months"
+                  >
+                    {{ p.label }}
+                  </el-tag>
+                </div>
+              </div>
             </el-form-item>
           </el-col>
         </el-row>
@@ -276,9 +305,13 @@
           到期日
           <strong class="font-mono">{{ previewData.maturityDate }}</strong> · 共
           <strong>{{ previewData.installmentCount }}</strong> 期 · 预计总利息
-          <strong class="font-mono text-emerald-600">{{
-            formatMoneyByCurrency(previewData.totalInterest, selectedCurrency)
-          }}</strong>
+          <strong
+            class="font-mono"
+            style="color: var(--fortune-income-color)"
+            >{{
+              formatMoneyByCurrency(previewData.totalInterest, selectedCurrency)
+            }}</strong
+          >
         </span>
       </div>
     </div>
@@ -309,7 +342,8 @@ import {
   DEPOSIT_DAY_COUNT_OPTIONS,
   DEPOSIT_FUNDING_MODE_OPTIONS,
   DEPOSIT_INTEREST_TYPE_OPTIONS,
-  DEPOSIT_PAY_FREQUENCY_OPTIONS
+  DEPOSIT_PAY_FREQUENCY_OPTIONS,
+  DEPOSIT_TERM_PRESETS
 } from "@/utils/depositContract";
 import { formatMoneyByCurrency } from "@/utils/currency";
 import { message } from "@/utils/message";

@@ -192,18 +192,29 @@ export function useHook() {
   const billStatistics = ref<BillStatisticsVo>();
   const billTypeOptions = BILL_TYPE_OPTIONS;
 
+  const resolveDirectionColor = (row: BillVo): string => {
+    const direction = getCashDirection(row.billType, row.orderComponent);
+    if (direction === 1) return "var(--fortune-income-color)";
+    if (direction === -1) return "var(--fortune-expense-color)";
+    return "var(--el-text-color-primary)";
+  };
+
   const columns: TableColumnList = [
     {
       label: "所属账本",
       prop: "bookName",
-      width: 180,
+      minWidth: 110,
       align: "left",
+      headerAlign: "center",
       hide: true
     },
     {
       label: "标题",
       prop: "title",
-      minWidth: 180,
+      minWidth: 205,
+      align: "left",
+      headerAlign: "center",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) => {
         const perm = getDepositBillPermissions(
           row.depositBillRole,
@@ -215,7 +226,12 @@ export function useHook() {
               {row.title || "-"}
             </span>
             {perm.isDepositBill ? (
-              <el-tag size="small" type="warning" effect="plain">
+              <el-tag
+                size="small"
+                type="warning"
+                effect="plain"
+                class="shrink-0"
+              >
                 {perm.roleLabel}
               </el-tag>
             ) : null}
@@ -226,21 +242,15 @@ export function useHook() {
     {
       label: "类型",
       prop: "billType",
-      width: 120,
+      width: 76,
       cellRenderer: ({ row }) => {
         const type = billTypeOptions.find(t => t.value === row.billType);
-        let color = "";
-        const direction = getCashDirection(row.billType, row.orderComponent);
-        if (direction === -1) {
-          color = "#67C23A"; // 支出-绿色
-        } else if (direction === 1) {
-          color = "#F56C6C"; // 收入-红色
-        } else {
-          color = "#000000"; // 转账和余额调整-黑色
-        }
         return (
-          <span style={{ color }}>
-            {type?.label ?? `未知类型(${row.billType ?? "-"})`}
+          <span
+            class="font-medium"
+            style={{ color: resolveDirectionColor(row) }}
+          >
+            {type?.label ?? `未知(${row.billType ?? "-"})`}
           </span>
         );
       }
@@ -248,8 +258,11 @@ export function useHook() {
     {
       label: "金额",
       prop: "convertedAmount",
-      width: 300,
+      minWidth: 138,
+      align: "right",
+      headerAlign: "center",
       sortable: "custom",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) => {
         const {
           amount,
@@ -270,27 +283,32 @@ export function useHook() {
         });
         const extrasTip = formatExtrasTip({ amount, currencyCode, sums });
         return (
-          <span>
-            <span>{mainText}</span>
+          <div class="leading-snug">
+            <div
+              class="font-mono font-medium whitespace-nowrap"
+              style={{ color: resolveDirectionColor(row) }}
+            >
+              {mainText}
+            </div>
             {extrasTip ? (
-              <span
-                style={{
-                  color: "#909399",
-                  fontSize: "12px",
-                  marginLeft: "6px"
-                }}
+              <div
+                class="text-[11px] leading-tight text-[var(--el-text-color-secondary)] truncate"
+                title={extrasTip}
               >
                 ({extrasTip})
-              </span>
+              </div>
             ) : null}
-          </span>
+          </div>
         );
       }
     },
     {
       label: "账户",
       prop: "accountName",
-      minWidth: 140,
+      minWidth: 160,
+      align: "left",
+      headerAlign: "center",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) => {
         if (!row.accountName) return <span>-</span>;
         // 转账展示「转出账户 → 转入账户」，两个账户图标都要带上
@@ -325,41 +343,54 @@ export function useHook() {
     {
       label: "交易时间",
       prop: "tradeTime",
-      width: 160,
+      width: 162,
       sortable: "custom"
     },
     {
       label: "分类",
       prop: "categoryName",
-      minWidth: 140,
+      minWidth: 118,
+      align: "left",
+      headerAlign: "center",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) =>
         renderNameWithIcon(row.categoryIcon, "ep:menu", row.categoryName)
     },
     {
       label: "标签",
       prop: "tagName",
-      minWidth: 140,
+      minWidth: 118,
+      align: "left",
+      headerAlign: "center",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) =>
         renderNameWithIcon(row.tagIcon, "ep:collection-tag", row.tagName)
     },
     {
       label: "交易对象",
       prop: "payeeName",
-      width: 120,
+      minWidth: 115,
+      align: "left",
+      headerAlign: "center",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) =>
         renderNameWithIcon(row.payeeIcon, "ep:shop", row.payeeName)
     },
     {
       label: "成员",
       prop: "memberName",
-      minWidth: 120,
+      width: 96,
+      align: "left",
+      headerAlign: "center",
+      showOverflowTooltip: false,
       cellRenderer: ({ row }) =>
         renderNameWithIcon(row.memberIcon, "ep:user", row.memberName)
     },
     {
       label: "确认状态",
       prop: "confirm",
-      width: 90,
+      width: 86,
+      showOverflowTooltip: false,
       cellRenderer: ({ row, props }) => {
         const perm = getDepositBillPermissions(
           row.depositBillRole,
@@ -380,7 +411,8 @@ export function useHook() {
     {
       label: "统计状态",
       prop: "include",
-      width: 90,
+      width: 86,
+      showOverflowTooltip: false,
       cellRenderer: ({ row, props }) => {
         const perm = getDepositBillPermissions(
           row.depositBillRole,
@@ -401,18 +433,21 @@ export function useHook() {
     {
       label: "包含附件",
       prop: "hasFileDesc",
-      width: 90
+      width: 80
     },
     {
       label: "备注",
       prop: "remark",
-      minWidth: 200
+      minWidth: 220,
+      align: "left",
+      headerAlign: "center"
     },
     {
       label: "操作",
       slot: "operation",
       fixed: "right",
-      width: 180
+      width: 148,
+      showOverflowTooltip: false
     }
   ];
 

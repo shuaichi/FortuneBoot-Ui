@@ -6,7 +6,7 @@
       :model="searchForm"
       class="search-form bg-bg_color w-[99/100] pl-8 pr-8 pt-[12px] fortune-grid-form"
     >
-      <el-form-item label="所属分组：" prop="groupId">
+      <el-form-item v-show="isVisible(0)" label="所属分组：" prop="groupId">
         <el-select
           v-model="searchForm.groupId"
           placeholder="请选择分组"
@@ -20,7 +20,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="所属账本：" prop="bookId">
+      <el-form-item v-show="isVisible(1)" label="所属账本：" prop="bookId">
         <el-select
           v-model="searchForm.bookId"
           placeholder="请选择账本"
@@ -34,7 +34,7 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="物品名称：" prop="goodsName">
+      <el-form-item v-show="isVisible(2)" label="物品名称：" prop="goodsName">
         <el-input
           v-model="searchForm.goodsName"
           placeholder="支持按名称模糊搜索"
@@ -42,19 +42,13 @@
           @keyup.enter="onSearch"
         />
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm">
-          重置
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        v-model:expanded="expanded"
+        :loading="loading"
+        :show-expand="canExpand"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar :title="tableTitle" :columns="columns" @refresh="onSearch">
       <template #buttons>
@@ -193,13 +187,13 @@
 </template>
 
 <script setup lang="ts">
+import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import AddFill from "@iconify-icons/ri/add-circle-line";
 import PureTable from "@pureadmin/table";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useHook } from "@/views/fortune/goods-keeper/utils/hook";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import GoodsKeeperForm from "@/views/fortune/goods-keeper/goods-keeper-form.vue";
 import { watch } from "vue";
 import { getEnableBookList } from "@/api/fortune/book";
@@ -241,6 +235,7 @@ const {
   handleLinkedBillsSizeChange,
   handleLinkedBillsCurrentChange
 } = useHook();
+const { expanded, canExpand, isVisible } = useResponsiveForm(3);
 
 watch(
   () => searchForm.groupId,

@@ -80,7 +80,7 @@
         label="本期收入"
         :value="dashboard.period.income"
         :icon="TrendCharts"
-        :accent="INCOME_COLOR"
+        :accent="incomeColor"
         :currency="currentCurrency"
         :ring-rate="dashboard.ringIncomeRate"
         :show-amount="isAmountVisible"
@@ -89,7 +89,7 @@
         label="本期支出"
         :value="dashboard.period.expense"
         :icon="Money"
-        :accent="EXPENSE_COLOR"
+        :accent="expenseColor"
         :currency="currentCurrency"
         :ring-rate="dashboard.ringExpenseRate"
         :show-amount="isAmountVisible"
@@ -219,7 +219,7 @@
                 {{ index + 1 }}
               </span>
               <span class="rank-name">{{ item.name }}</span>
-              <span class="rank-value" :style="{ color: EXPENSE_COLOR }">{{
+              <span class="rank-value" :style="{ color: expenseColor }">{{
                 formatCurrency(item.value)
               }}</span>
             </li>
@@ -237,9 +237,8 @@ import IncomeExpenseTrend from "./chart/IncomeExpenseTrend.vue";
 import SummaryCard from "@/views/fortune/statistics/base/summaryCard.vue";
 import CompareChart from "@/views/fortune/statistics/base/compareChart.vue";
 import {
-  EXPENSE_COLOR,
-  INCOME_COLOR,
-  periodTypeOptions
+  periodTypeOptions,
+  useFinanceColor
 } from "@/views/fortune/statistics/base/constants";
 import {
   type DashboardQuery,
@@ -258,6 +257,8 @@ import {
 } from "@/api/fortune/group";
 import { type BookVo, getEnableBookList } from "@/api/fortune/book";
 import { message } from "@/utils/message";
+
+const { incomeColor, expenseColor } = useFinanceColor();
 import {
   DataAnalysis,
   Wallet,

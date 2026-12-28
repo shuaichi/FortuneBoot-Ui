@@ -31,7 +31,10 @@
             <span class="text-[var(--el-text-color-secondary)]"
               >本期利息：</span
             >
-            <span class="font-semibold text-emerald-600">
+            <span
+              class="font-semibold"
+              style="color: var(--fortune-income-color)"
+            >
               {{
                 formatMoneyByCurrency(
                   installment?.interestAmount ?? 0,

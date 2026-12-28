@@ -223,32 +223,21 @@
     <el-form-item v-show="isVisible(13)" label="备注：" prop="remark">
       <el-input v-model="form.remark" placeholder="请输入备注" clearable />
     </el-form-item>
-    <el-form-item class="fortune-search-buttons">
-      <el-button
-        type="primary"
-        :icon="useRenderIcon(Search)"
-        :loading="loading"
-        @click="$emit('search')"
-      >
-        搜索
-      </el-button>
-      <el-button :icon="useRenderIcon(Refresh)" @click="$emit('reset')">
-        重置
-      </el-button>
-      <el-button type="text" @click="expanded = !expanded">
-        {{ expanded ? "收起" : "展开" }}
-      </el-button>
-    </el-form-item>
+    <FortuneSearchActions
+      v-model:expanded="expanded"
+      :loading="loading"
+      :show-expand="canExpand"
+      @search="$emit('search')"
+      @reset="$emit('reset')"
+    />
   </el-form>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import { getAccountIcon } from "@/utils/accountIcon";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
 import dayjs from "dayjs";
 import {
@@ -279,7 +268,7 @@ const form = computed({
   set: val => emit("update:modelValue", val)
 });
 
-const { expanded, isVisible } = useResponsiveForm();
+const { expanded, canExpand, isVisible } = useResponsiveForm(14);
 
 const shortcuts = [
   {

@@ -442,8 +442,8 @@ function getPeriodLabel(item: CalendarPeriod) {
 
 <style scoped lang="scss">
 .income-expense-calendar {
-  --calendar-income: #f56c6c;
-  --calendar-expense: #67c23a;
+  --calendar-income: var(--fortune-income-color);
+  --calendar-expense: var(--fortune-expense-color);
   --calendar-divider: var(--el-border-color-lighter);
   --calendar-muted: var(--el-text-color-secondary);
   --calendar-hover: var(--el-fill-color-light);

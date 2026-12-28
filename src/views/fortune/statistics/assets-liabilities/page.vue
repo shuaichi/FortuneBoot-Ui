@@ -42,14 +42,14 @@
         label="总资产"
         :value="assetsLiabilities.totalAssets"
         :icon="Wallet"
-        accent="#67c23a"
+        :accent="incomeColor"
         :currency="currentCurrency"
       />
       <summary-card
         label="总负债"
         :value="assetsLiabilities.totalLiabilities"
         :icon="Money"
-        accent="#f56c6c"
+        :accent="expenseColor"
         :currency="currentCurrency"
       />
       <summary-card
@@ -181,7 +181,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { message } from "@/utils/message";
 import SummaryCard from "../base/summaryCard.vue";
 import TrendChart from "../base/trendChart.vue";
-import { trendGranularityOptions } from "../base/constants";
+import { trendGranularityOptions, useFinanceColor } from "../base/constants";
 import {
   getDefaultGroupId,
   getEnableGroupList,
@@ -203,6 +203,7 @@ import {
 } from "@/api/fortune/include";
 import { Wallet, Money, TrendCharts } from "@element-plus/icons-vue";
 
+const { incomeColor, expenseColor } = useFinanceColor();
 const filterForm = reactive<{ groupId?: number }>({});
 const groupOptions = ref<Array<GroupVo>>([]);
 const accountOptions = ref<Array<AccountVo>>([]);

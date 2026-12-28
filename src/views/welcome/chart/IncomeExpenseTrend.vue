@@ -55,9 +55,8 @@ import {
   TrendTimeGranularity
 } from "@/api/fortune/include";
 import {
-  EXPENSE_COLOR,
   homeTrendGranularityOptions,
-  INCOME_COLOR
+  useFinanceColor
 } from "@/views/fortune/statistics/base/constants";
 
 const props = withDefaults(
@@ -69,6 +68,7 @@ const props = withDefaults(
   { currency: "CNY", showAmount: false }
 );
 
+const { incomeColor, expenseColor } = useFinanceColor();
 const granularity = ref<TrendTimeGranularity>(TrendTimeGranularity.Weekly);
 const timePoint = ref(dayjs().format("YYYY-MM-DD"));
 const incomeData = ref<LineVo[]>([]);
@@ -198,9 +198,9 @@ function updateChart() {
           smooth: true,
           symbolSize: 7,
           data: labels.map(name => incomeByName.get(name) || 0),
-          itemStyle: { color: INCOME_COLOR },
-          lineStyle: { color: INCOME_COLOR, width: 2 },
-          areaStyle: { color: INCOME_COLOR, opacity: 0.12 }
+          itemStyle: { color: incomeColor.value },
+          lineStyle: { color: incomeColor.value, width: 2 },
+          areaStyle: { color: incomeColor.value, opacity: 0.12 }
         },
         {
           name: "支出",
@@ -208,9 +208,9 @@ function updateChart() {
           smooth: true,
           symbolSize: 7,
           data: labels.map(name => expenseByName.get(name) || 0),
-          itemStyle: { color: EXPENSE_COLOR },
-          lineStyle: { color: EXPENSE_COLOR, width: 2, type: "dashed" },
-          areaStyle: { color: EXPENSE_COLOR, opacity: 0.08 }
+          itemStyle: { color: expenseColor.value },
+          lineStyle: { color: expenseColor.value, width: 2, type: "dashed" },
+          areaStyle: { color: expenseColor.value, opacity: 0.08 }
         }
       ]
     },
@@ -273,7 +273,7 @@ watch(
   () => loadTrend()
 );
 watch(
-  () => props.showAmount,
+  () => [props.showAmount, incomeColor.value, expenseColor.value],
   () => updateChart()
 );
 watch([incomeData, expenseData, loading, error], renderChart, { deep: true });

@@ -65,7 +65,7 @@
   }
 }
 
-/* 搜索按钮容器样式 */
+/* 搜索按钮容器样式（由统一控件 FortuneSearchActions 渲染） */
 .fortune-search-buttons {
   display: flex;
   grid-column: span 1 / -1;
@@ -85,12 +85,55 @@
     }
   }
 
+  .el-form-item__content {
+    gap: 10px;
+  }
+
+  /* 消除 Element Plus 默认相邻按钮 margin-left，统一由 flex gap 控制等距间隔 */
+  .el-button + .el-button {
+    margin-left: 0 !important;
+  }
+
   /* 确保按钮垂直居中 */
   .el-button {
     height: 32px;
     margin-top: 0;
     margin-bottom: 0;
   }
+}
+
+/* PureTableBar 右侧操作按钮组：消除 el-button 与 el-dropdown 混排时的间距不一致（统一 12px） */
+.fortune-toolbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+
+  > .el-button + .el-button,
+  > .el-button + .el-dropdown,
+  > .el-dropdown + .el-button,
+  > .el-dropdown + .el-dropdown {
+    margin-left: 0 !important;
+  }
+}
+
+/* 自适应表格单屏高度收敛：收紧分页上下外边距，确保展开多行筛选后整页严格落在 100vh 内不产生外层滚动条 */
+.pure-table {
+  .el-table__inner-wrapper {
+    min-height: 160px;
+  }
+
+  .pure-pagination {
+    margin: 10px 0 2px !important;
+  }
+}
+
+/* 多行下拉选项（如存单计息日基准的主标题 + 副说明）自适应行高防裁切 */
+.el-select-dropdown__item.fortune-multiline-option {
+  height: auto !important;
+  padding-top: 7px !important;
+  padding-bottom: 7px !important;
+  line-height: 1.35 !important;
 }
 
 /* 金额范围选择器样式 */
@@ -119,27 +162,11 @@
 .fortune-full-width-group {
   display: flex;
   width: 100%;
-
-  .quarter-width {
-    flex: 1; /* 等分剩余空间 */
-
-    /* 调整内部按钮宽度 */
-    .el-radio-button__inner {
-      display: block;
-      width: 100%;
-      text-align: center;
-    }
-  }
-}
-
-.fortune-full-width-group {
-  display: flex;
-  width: 100%;
   margin-bottom: 16px; /* 统一下方间距 */
 
-  /* 直接选中组件内部的 radio-button，自动等分剩余空间 */
+  .quarter-width,
   .el-radio-button {
-    flex: 1;
+    flex: 1; /* 等分剩余空间 */
 
     /* 调整内部按钮宽度，覆盖 Element Plus 默认样式 */
     .el-radio-button__inner {

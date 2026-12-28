@@ -295,11 +295,11 @@ onMounted(loadEntries);
 }
 
 .is-income {
-  color: var(--el-color-danger);
+  color: var(--fortune-income-color);
 }
 
 .is-expense {
-  color: var(--el-color-success);
+  color: var(--fortune-expense-color);
 }
 
 .is-neutral {

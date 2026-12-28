@@ -20,11 +20,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { FinanceOrderSummaryVo } from "@/api/fortune/finance-order-v2";
+import { useFinanceColor } from "@/utils/financeColor";
 import { formatOrderAmountText } from "./utils/order-money";
 
 const props = defineProps<{
   summary?: FinanceOrderSummaryVo | null;
 }>();
+
+const { incomeColor, expenseColor } = useFinanceColor();
 
 const cards = computed(() => [
   {
@@ -35,7 +38,7 @@ const cards = computed(() => [
       props.summary?.overdueReceivableAmount,
       { emptyText: "待核对" }
     ),
-    accent: "#409eff"
+    accent: incomeColor.value
   },
   {
     label: "待归还",
@@ -44,7 +47,7 @@ const cards = computed(() => [
     overdueAmount: formatOrderAmountText(props.summary?.overduePayableAmount, {
       emptyText: "待核对"
     }),
-    accent: "#e6a23c"
+    accent: expenseColor.value
   },
   {
     label: "待报销",
@@ -54,7 +57,7 @@ const cards = computed(() => [
       props.summary?.overdueReimbursementAmount,
       { emptyText: "待核对" }
     ),
-    accent: "#67c23a"
+    accent: "#409eff"
   }
 ]);
 </script>

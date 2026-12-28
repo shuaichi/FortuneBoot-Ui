@@ -76,10 +76,7 @@ import {
 import { ArrowDown, Download, Refresh } from "@element-plus/icons-vue";
 import * as echarts from "echarts";
 import { sumBy } from "@/utils/decimal";
-import {
-  EXPENSE_COLOR,
-  INCOME_COLOR
-} from "@/views/fortune/statistics/base/constants";
+import { useFinanceColor } from "@/views/fortune/statistics/base/constants";
 
 interface BarVo {
   name: string;
@@ -108,6 +105,7 @@ const props = withDefaults(
 const emit = defineEmits<{ refresh: [] }>();
 const chartRef = ref<HTMLElement | null>(null);
 const currentView = ref<"bar" | "line" | "table">("bar");
+const { incomeColor, expenseColor } = useFinanceColor();
 let chartInstance: echarts.ECharts | null = null;
 
 const hasData = computed(() => props.data.length > 0);
@@ -120,8 +118,8 @@ const tableData = computed(() => {
 });
 
 const chartColor = computed(() => {
-  if (props.semantic === "expense") return EXPENSE_COLOR;
-  if (props.semantic === "income") return INCOME_COLOR;
+  if (props.semantic === "expense") return expenseColor.value;
+  if (props.semantic === "income") return incomeColor.value;
   return "#4169E1";
 });
 
@@ -246,7 +244,8 @@ watch(
     props.error,
     props.semantic,
     props.showAmount,
-    currentView.value
+    currentView.value,
+    chartColor.value
   ],
   renderChart,
   { deep: true, immediate: true }

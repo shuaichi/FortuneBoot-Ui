@@ -33,19 +33,12 @@
           clearable
         />
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm()">
-          重置
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        :loading="loading"
+        :expandable="false"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar title="分类列表" :columns="columns" @refresh="onSearch">
       <template #buttons>
@@ -116,9 +109,8 @@
 </template>
 
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import AddFill from "@iconify-icons/ri/add-circle-line";
 import PureTableBar from "@/components/RePureTableBar/src/bar";
 import PureTable from "@pureadmin/table";

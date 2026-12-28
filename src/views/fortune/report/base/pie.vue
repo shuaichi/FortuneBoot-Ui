@@ -76,10 +76,7 @@ import {
 import { ArrowDown, Download, Refresh } from "@element-plus/icons-vue";
 import * as echarts from "echarts";
 import { sumBy } from "@/utils/decimal";
-import {
-  EXPENSE_COLOR,
-  INCOME_COLOR
-} from "@/views/fortune/statistics/base/constants";
+import { useFinanceColor } from "@/views/fortune/statistics/base/constants";
 
 interface ChartPieItem {
   name: string;
@@ -108,6 +105,7 @@ const props = withDefaults(
 const emit = defineEmits<{ refresh: [] }>();
 const chartRef = ref<HTMLElement | null>(null);
 const currentView = ref<"pie" | "rose" | "table">("pie");
+const { incomePalette, expensePalette } = useFinanceColor();
 let chartInstance: echarts.ECharts | null = null;
 
 const hasData = computed(() => props.data.length > 0);
@@ -137,9 +135,9 @@ function disposeChart() {
 function generateColors(count: number): string[] {
   const semanticColors =
     props.semantic === "expense"
-      ? ["#E8F5E9", "#C8E6C9", "#A5D6A7", "#81C784", EXPENSE_COLOR]
+      ? expensePalette.value
       : props.semantic === "income"
-        ? ["#FDECEC", "#F9C9C9", "#F5A5A5", "#F18181", INCOME_COLOR]
+        ? incomePalette.value
         : ["#83BFF6", "#66E2DA", "#FFB980", "#8D98B3", "#9A7FD1"];
   return Array.from(
     { length: count },
@@ -265,7 +263,9 @@ watch(
     props.error,
     props.semantic,
     props.showAmount,
-    currentView.value
+    currentView.value,
+    incomePalette.value,
+    expensePalette.value
   ],
   renderChart,
   { deep: true, immediate: true }

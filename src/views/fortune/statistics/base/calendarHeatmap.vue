@@ -27,12 +27,7 @@ import {
 import * as echarts from "echarts";
 import type { HeatmapVo } from "@/api/fortune/include";
 import { compare, subtract } from "@/utils/decimal";
-import {
-  EXPENSE_COLOR,
-  EXPENSE_LIGHT_COLOR,
-  INCOME_COLOR,
-  INCOME_LIGHT_COLOR
-} from "./constants";
+import { useFinanceColor } from "./constants";
 
 type HeatmapData = [string, number, number, number, number, number];
 
@@ -48,6 +43,8 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ retry: [] }>();
 const chartRef = ref<HTMLElement | null>(null);
+const { incomeColor, expenseColor, incomeLightColor, expenseLightColor } =
+  useFinanceColor();
 let chartInstance: echarts.ECharts | null = null;
 
 const heatData = computed<HeatmapData[]>(() =>
@@ -102,11 +99,11 @@ function updateChart() {
         bottom: 0,
         inRange: {
           color: [
-            EXPENSE_COLOR,
-            EXPENSE_LIGHT_COLOR,
+            expenseColor.value,
+            expenseLightColor.value,
             "#F5F7FA",
-            INCOME_LIGHT_COLOR,
-            INCOME_COLOR
+            incomeLightColor.value,
+            incomeColor.value
           ]
         }
       },
@@ -145,10 +142,21 @@ function handleResize() {
   chartInstance?.resize();
 }
 
-watch(() => [props.data, props.year, props.loading, props.error], renderChart, {
-  deep: true,
-  immediate: true
-});
+watch(
+  () => [
+    props.data,
+    props.year,
+    props.loading,
+    props.error,
+    incomeColor.value,
+    expenseColor.value
+  ],
+  renderChart,
+  {
+    deep: true,
+    immediate: true
+  }
+);
 onMounted(() => window.addEventListener("resize", handleResize));
 onBeforeUnmount(() => {
   window.removeEventListener("resize", handleResize);

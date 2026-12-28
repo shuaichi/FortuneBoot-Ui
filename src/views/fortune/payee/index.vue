@@ -60,26 +60,13 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm()">
-          重置
-        </el-button>
-        <el-button
-          v-show="width <= 1920"
-          type="text"
-          @click="expanded = !expanded"
-        >
-          {{ expanded ? "收起" : "展开" }}
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        v-model:expanded="expanded"
+        :loading="loading"
+        :show-expand="canExpand"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar title="交易对象列表" :columns="columns" @refresh="onSearch">
       <template #buttons>
@@ -148,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { useHook } from "./utils/hook";
 import PureTableBar from "@/components/RePureTableBar/src/bar";
 import PureTable from "@pureadmin/table";
@@ -157,8 +145,6 @@ import AddFill from "@iconify-icons/ri/add-circle-line";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { PayeeVo } from "@/api/fortune/payee";
 import { useRoute } from "vue-router";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import { useResponsiveForm } from "@/views/fortune/hooks/useResponsiveForm";
 
 const opType = ref<"add" | "edit">("add");
@@ -207,7 +193,7 @@ defineOptions({
   name: "FortuneBookPayee"
 });
 
-const { expanded, width, isVisible } = useResponsiveForm();
+const { expanded, canExpand, isVisible } = useResponsiveForm(4);
 
 onMounted(async () => {
   const route = useRoute();

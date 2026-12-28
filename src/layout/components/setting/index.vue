@@ -27,6 +27,7 @@ import { useAppStoreHook } from "@/store/modules/app";
 import { toggleTheme } from "@/layout/theme";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
+import { useFinanceColor } from "@/utils/financeColor";
 
 import dayIcon from "@/assets/svg/day.svg?component";
 import darkIcon from "@/assets/svg/dark.svg?component";
@@ -37,6 +38,12 @@ const router = useRouter();
 const { isDark } = useDark();
 const { device, tooltipEffect } = useNav();
 const { $storage } = useGlobal<GlobalPropertiesApi>();
+const {
+  financeColorMode,
+  financeColorPresets,
+  setFinanceColorMode,
+  resetFinanceColorMode
+} = useFinanceColor();
 
 const mixRef = ref();
 const verticalRef = ref();
@@ -134,6 +141,7 @@ function onReset() {
   removeToken();
   storageLocal().clear();
   storageSession().clear();
+  resetFinanceColorMode();
   const { Grey, Weak, MultiTagsCache, EpThemeColor, Layout } = getConfig();
   useAppStoreHook().setLayout(Layout);
   setEpThemeColor(EpThemeColor);
@@ -316,6 +324,46 @@ onBeforeMount(() => {
       </li>
     </ul>
 
+    <el-divider>收支配色方案</el-divider>
+    <div class="finance-color-grid">
+      <div
+        v-for="preset in financeColorPresets"
+        :key="preset.mode"
+        class="finance-color-item"
+        :class="{ 'is-active': financeColorMode === preset.mode }"
+        @click="setFinanceColorMode(preset.mode)"
+      >
+        <div class="finance-color-item__swatches">
+          <span
+            class="swatch-badge"
+            :style="{
+              color: isDark ? preset.dark.income : preset.light.income,
+              backgroundColor: isDark
+                ? preset.dark.incomeSoft
+                : preset.light.incomeSoft
+            }"
+          >
+            收
+          </span>
+          <span
+            class="swatch-badge"
+            :style="{
+              color: isDark ? preset.dark.expense : preset.light.expense,
+              backgroundColor: isDark
+                ? preset.dark.expenseSoft
+                : preset.light.expenseSoft
+            }"
+          >
+            支
+          </span>
+        </div>
+        <div class="finance-color-item__meta">
+          <div class="finance-color-item__label">{{ preset.label }}</div>
+          <div class="finance-color-item__sub">{{ preset.subLabel }}</div>
+        </div>
+      </div>
+    </div>
+
     <el-divider>界面显示</el-divider>
     <ul class="setting">
       <li>
@@ -410,6 +458,64 @@ onBeforeMount(() => {
 
 .is-select {
   border: 2px solid var(--el-color-primary);
+}
+
+.finance-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 14px 4px;
+}
+
+.finance-color-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--el-color-primary-light-3);
+  }
+
+  &.is-active {
+    background-color: var(--el-color-primary-light-9);
+    border-color: var(--el-color-primary);
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+  }
+
+  &__swatches {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .swatch-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 5px;
+  }
+
+  &__label {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--el-text-color-primary);
+  }
+
+  &__sub {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--el-text-color-secondary);
+  }
 }
 
 .setting {

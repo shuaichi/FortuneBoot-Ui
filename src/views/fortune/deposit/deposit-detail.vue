@@ -104,7 +104,10 @@
             <div class="text-xs text-[var(--el-text-color-secondary)]">
               已落袋 / 预计总利息
             </div>
-            <div class="text-base font-bold font-mono mt-1 text-emerald-600">
+            <div
+              class="text-base font-bold font-mono mt-1"
+              style="color: var(--fortune-income-color)"
+            >
               {{
                 formatMoneyByCurrency(
                   detail.receivedInterest,
@@ -383,7 +386,10 @@
             <el-table-column label="入账账户" prop="accountName" width="150" />
             <el-table-column label="贴息金额" width="140" align="right">
               <template #default="{ row }">
-                <span class="font-mono font-semibold text-emerald-600">
+                <span
+                  class="font-mono font-semibold"
+                  style="color: var(--fortune-income-color)"
+                >
                   {{ formatMoneyByCurrency(row.amount, detail.currencyCode) }}
                 </span>
               </template>

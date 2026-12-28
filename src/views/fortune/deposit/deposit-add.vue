@@ -160,28 +160,24 @@
         <el-col :span="12">
           <el-form-item label="存期(月)" prop="termMonths">
             <div class="w-full">
-              <div class="flex items-center gap-2">
-                <el-input-number
-                  v-model="formData.termMonths"
-                  :min="1"
-                  :max="240"
-                  :step="1"
-                  style="width: 140px"
-                />
-                <div class="flex flex-wrap gap-1">
-                  <el-tag
-                    v-for="p in DEPOSIT_TERM_PRESETS"
-                    :key="p.months"
-                    size="small"
-                    class="cursor-pointer"
-                    :effect="
-                      formData.termMonths === p.months ? 'dark' : 'plain'
-                    "
-                    @click="formData.termMonths = p.months"
-                  >
-                    {{ p.label }}
-                  </el-tag>
-                </div>
+              <el-input-number
+                v-model="formData.termMonths"
+                :min="1"
+                :max="240"
+                :step="1"
+                style="width: 100%"
+              />
+              <div class="mt-2 flex flex-wrap gap-1.5 leading-normal">
+                <el-tag
+                  v-for="p in DEPOSIT_TERM_PRESETS"
+                  :key="p.months"
+                  size="small"
+                  class="cursor-pointer"
+                  :effect="formData.termMonths === p.months ? 'dark' : 'plain'"
+                  @click="formData.termMonths = p.months"
+                >
+                  {{ p.label }}
+                </el-tag>
               </div>
             </div>
           </el-form-item>
@@ -201,10 +197,13 @@
                 :key="opt.value"
                 :label="opt.label"
                 :value="opt.value"
+                class="fortune-multiline-option"
               >
-                <div class="flex flex-col py-0.5">
-                  <span class="text-sm">{{ opt.label }}</span>
-                  <span class="text-xs text-[var(--el-text-color-secondary)]">
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-sm leading-snug">{{ opt.label }}</span>
+                  <span
+                    class="text-xs leading-snug text-[var(--el-text-color-secondary)]"
+                  >
                     {{ opt.desc }}
                   </span>
                 </div>
@@ -323,9 +322,16 @@
             总期数：<strong>{{ previewData.installmentCount }} 期</strong>
           </span>
           <span>
-            预计总利息：<strong class="font-mono text-emerald-600">{{
-              formatMoneyByCurrency(previewData.totalInterest, selectedCurrency)
-            }}</strong>
+            预计总利息：<strong
+              class="font-mono"
+              style="color: var(--fortune-income-color)"
+              >{{
+                formatMoneyByCurrency(
+                  previewData.totalInterest,
+                  selectedCurrency
+                )
+              }}</strong
+            >
           </span>
           <span>
             到期本息：<strong
@@ -367,7 +373,7 @@
         />
         <el-table-column label="预计利息" min-width="125" align="right">
           <template #default="{ row }">
-            <span class="font-mono text-emerald-600">
+            <span class="font-mono" style="color: var(--fortune-income-color)">
               {{ formatMoneyByCurrency(row.interestAmount, selectedCurrency) }}
             </span>
           </template>

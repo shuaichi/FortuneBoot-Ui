@@ -90,6 +90,10 @@ const processedData = computed(() => {
   }));
 });
 
+import { hexToRgba, useFinanceColor } from "@/utils/financeColor";
+
+const { incomeColor } = useFinanceColor();
+
 const chartOptions = computed(() => ({
   title: {
     text: "收入趋势图",
@@ -141,19 +145,17 @@ const chartOptions = computed(() => ({
           colorStops: [
             {
               offset: 0,
-              // 渐变底色
-              color: "rgba(64, 158, 255, 0.6)"
+              color: hexToRgba(incomeColor.value, 0.48)
             },
             {
               offset: 1,
-              color: "rgba(64, 158, 255, 0.01)"
+              color: hexToRgba(incomeColor.value, 0.02)
             }
           ]
         }
       },
       itemStyle: {
-        // 线条颜色
-        color: "#409EFF"
+        color: incomeColor.value
       }
     }
   ],

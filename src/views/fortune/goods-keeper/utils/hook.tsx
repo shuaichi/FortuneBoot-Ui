@@ -235,14 +235,40 @@ export function useHook() {
       label: "类型",
       prop: "billType",
       width: 90,
-      cellRenderer: ({ row }) => billTypeLabel(row.billType)
+      cellRenderer: ({ row }) => {
+        const color =
+          row.billType === 2
+            ? "var(--fortune-income-color)"
+            : row.billType === 1
+              ? "var(--fortune-expense-color)"
+              : "var(--el-text-color-primary)";
+        return (
+          <span class="font-medium" style={{ color }}>
+            {billTypeLabel(row.billType)}
+          </span>
+        );
+      }
     },
     { label: "标题", prop: "title", minWidth: 150 },
     {
       label: "金额",
       prop: "amount",
       minWidth: 130,
-      cellRenderer: ({ row }) => formatLinkedAmount(row)
+      align: "right",
+      headerAlign: "center",
+      cellRenderer: ({ row }) => {
+        const color =
+          row.billType === 2
+            ? "var(--fortune-income-color)"
+            : row.billType === 1
+              ? "var(--fortune-expense-color)"
+              : "var(--el-text-color-primary)";
+        return (
+          <span class="font-mono font-medium" style={{ color }}>
+            {formatLinkedAmount(row)}
+          </span>
+        );
+      }
     },
     {
       label: "确认状态",

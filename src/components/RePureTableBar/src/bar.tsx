@@ -1,5 +1,13 @@
 import { useEpThemeStoreHook } from "@/store/modules/epTheme";
-import { defineComponent, ref, computed, type PropType, nextTick } from "vue";
+import {
+  defineComponent,
+  ref,
+  computed,
+  type PropType,
+  nextTick,
+  onMounted,
+  onBeforeUnmount
+} from "vue";
 import {
   delay,
   cloneDeep,
@@ -37,6 +45,7 @@ export default defineComponent({
   props,
   emits: ["refresh"],
   setup(props, { emit, slots, attrs, expose }) {
+    const barRootRef = ref<HTMLElement | null>(null);
     const buttonRef = ref();
     const size = ref("default");
     const isExpandAll = ref(true);
@@ -51,6 +60,89 @@ export default defineComponent({
     let checkColumnList = getKeyList(cloneDeep(props?.columns), "label");
     const checkedColumns = ref(getKeyList(cloneDeep(filterColumns), "label"));
     const dynamicColumns = ref(cloneDeep(props?.columns));
+
+    /**
+     * 【工程约束 / 防误报】：
+     * `@pureadmin/table` 的 `adaptive` 仅监听 `window` 的 `resize` 事件，不感知上方搜索表单「展开/收起」或提醒横幅显隐导致的高度变化。
+     * 此处通过 `ResizeObserver` + `MutationObserver` 观测同级上方元素尺寸变化，实时重算自适应表格内部滚动高度，
+     * 保证展开多行搜索条件后表格自动收缩、底部分页控件始终固定在单屏原位，无需滚动外层页面。
+     */
+    let siblingResizeObserver: ResizeObserver | null = null;
+    let parentMutationObserver: MutationObserver | null = null;
+    let syncingHeight = false;
+
+    function syncAdaptiveTableHeight() {
+      if (syncingHeight || typeof window === "undefined") return;
+      const rootEl = barRootRef.value;
+      if (!rootEl) return;
+      const tableWrapper = rootEl.querySelector<HTMLElement>(
+        ".pure-table .el-table__inner-wrapper"
+      );
+      if (!tableWrapper || !tableWrapper.style.height) return;
+
+      syncingHeight = true;
+      try {
+        const appScrollWrap = document.querySelector<HTMLElement>(
+          ".app-main > .el-scrollbar > .el-scrollbar__wrap"
+        );
+        if (appScrollWrap && appScrollWrap.scrollTop > 0) {
+          appScrollWrap.scrollTop = 0;
+        }
+        const hasPagination = Boolean(
+          rootEl.querySelector(".pure-table .pure-pagination")
+        );
+        const offsetBottom = hasPagination ? 96 : 42;
+        const nextHeight = Math.max(
+          160,
+          Math.floor(
+            window.innerHeight -
+              tableWrapper.getBoundingClientRect().top -
+              offsetBottom
+          )
+        );
+        tableWrapper.style.height = `${nextHeight}px`;
+        window.dispatchEvent(new Event("resize"));
+      } finally {
+        syncingHeight = false;
+      }
+    }
+
+    function bindSiblingObservers() {
+      const rootEl = barRootRef.value;
+      const parentEl = rootEl?.parentElement;
+      if (!rootEl || !parentEl || typeof ResizeObserver === "undefined") return;
+
+      siblingResizeObserver?.disconnect();
+      siblingResizeObserver = new ResizeObserver(() => {
+        syncAdaptiveTableHeight();
+      });
+      Array.from(parentEl.children).forEach(child => {
+        if (child !== rootEl) {
+          siblingResizeObserver?.observe(child);
+        }
+      });
+    }
+
+    onMounted(() => {
+      nextTick(() => {
+        bindSiblingObservers();
+        const parentEl = barRootRef.value?.parentElement;
+        if (parentEl && typeof MutationObserver !== "undefined") {
+          parentMutationObserver = new MutationObserver(() => {
+            bindSiblingObservers();
+            syncAdaptiveTableHeight();
+          });
+          parentMutationObserver.observe(parentEl, { childList: true });
+        }
+      });
+    });
+
+    onBeforeUnmount(() => {
+      siblingResizeObserver?.disconnect();
+      siblingResizeObserver = null;
+      parentMutationObserver?.disconnect();
+      parentMutationObserver = null;
+    });
 
     const getDropdownItemStyle = computed(() => {
       return s => {
@@ -122,20 +214,16 @@ export default defineComponent({
     }
 
     function handleCheckColumnListChange(val: boolean, label: string) {
-      // 更新 dynamicColumns 中对应列的 hide 状态
       const target = dynamicColumns.value.find(item => item.label === label);
       if (target) {
         target.hide = !val;
       }
 
-      // 同步更新 checkedColumns
       if (!val) {
-        // 隐藏时，从 checkedColumns 中移除该 label
         checkedColumns.value = checkedColumns.value.filter(
           item => item !== label
         );
       } else {
-        // 显示时，加入该 label（如果不在其中）
         if (!checkedColumns.value.includes(label)) {
           checkedColumns.value.push(label);
         }
@@ -192,7 +280,6 @@ export default defineComponent({
             const oldColumn = dynamicColumns.value[oldIndex];
             const newColumn = dynamicColumns.value[newIndex];
             if (oldColumn?.fixed || newColumn?.fixed) {
-              // 当前列存在fixed属性 则不可拖拽
               const oldThElem = wrapperElem.children[oldIndex] as HTMLElement;
               if (newIndex > oldIndex) {
                 wrapperElem.insertBefore(targetThElem, oldThElem);
@@ -226,24 +313,29 @@ export default defineComponent({
       )
     };
 
-    // ★ ★ ★ 在这里暴露需要给父组件调用的方法 ★ ★ ★
     expose({
-      handleCheckColumnListChange
-      // 你也可以暴露其他方法，例如 onReFresh、onExpand 等
+      handleCheckColumnListChange,
+      syncAdaptiveTableHeight
     });
 
     return () => (
       <>
-        <div {...attrs} class="w-[99/100] mt-2 px-2 pb-2 bg-bg_color">
-          <div class="flex justify-between w-full h-[60px] p-4">
+        <div
+          ref={barRootRef}
+          {...attrs}
+          class="w-[99/100] mt-2 px-2 pb-2 bg-bg_color"
+        >
+          <div class="flex items-center justify-between w-full min-h-[60px] p-4 gap-3">
             {slots?.title ? (
               slots.title()
             ) : (
               <p class="font-bold truncate">{props.title}</p>
             )}
-            <div class="flex items-center justify-around">
+            <div class="flex items-center justify-around shrink-0">
               {slots?.buttons ? (
-                <div class="flex mr-4">{slots.buttons()}</div>
+                <div class="fortune-toolbar-buttons mr-4">
+                  {slots.buttons()}
+                </div>
               ) : null}
               {props.tableRef?.size ? (
                 <>

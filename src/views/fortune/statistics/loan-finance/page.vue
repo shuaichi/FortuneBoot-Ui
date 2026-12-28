@@ -51,14 +51,14 @@
         label="待收回"
         :value="displayAmount(orderSummary?.receivableAmount)"
         :icon="Sell"
-        accent="#67c23a"
+        :accent="incomeColor"
         plain
       />
       <summary-card
         label="待归还"
         :value="displayAmount(orderSummary?.payableAmount)"
         :icon="ShoppingCart"
-        accent="#f56c6c"
+        :accent="expenseColor"
         plain
       />
       <summary-card
@@ -176,6 +176,9 @@ import {
 } from "@/views/fortune/finance-order/utils/order-money";
 import { useFinanceOrderMutationEvents } from "@/views/fortune/finance-order/utils/use-finance-order-refresh";
 
+import { useFinanceColor } from "../base/constants";
+
+const { incomeColor, expenseColor } = useFinanceColor();
 const filterForm = reactive<{ groupId?: number; bookId?: number }>({});
 const groupOptions = ref<Array<GroupVo>>([]);
 const bookOptions = ref<Array<BookVo>>([]);
@@ -388,12 +391,12 @@ useFinanceOrderMutationEvents(payload => {
 
 .profit-up {
   font-weight: 600;
-  color: var(--el-color-success);
+  color: var(--fortune-income-color);
 }
 
 .profit-down {
   font-weight: 600;
-  color: var(--el-color-danger);
+  color: var(--fortune-expense-color);
 }
 
 .profit-unknown {

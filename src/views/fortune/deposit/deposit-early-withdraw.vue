@@ -44,7 +44,7 @@
       </div>
       <div>
         <span class="text-[var(--el-text-color-secondary)]">已确认落袋：</span>
-        <span class="font-mono text-emerald-600">
+        <span class="font-mono" style="color: var(--fortune-income-color)">
           {{
             formatMoneyByCurrency(
               deposit.receivedInterest,
@@ -146,7 +146,10 @@
           <div class="text-xs text-[var(--el-text-color-secondary)]">
             按活期重算利息
           </div>
-          <div class="font-mono font-semibold mt-1 text-emerald-600">
+          <div
+            class="font-mono font-semibold mt-1"
+            style="color: var(--fortune-income-color)"
+          >
             {{
               formatMoneyByCurrency(
                 preview.demandInterest,
@@ -171,11 +174,12 @@
           </div>
           <div
             class="font-mono font-semibold mt-1"
-            :class="
-              Number(preview.settlementInterestDelta) < 0
-                ? 'text-red-500'
-                : 'text-emerald-600'
-            "
+            :style="{
+              color:
+                Number(preview.settlementInterestDelta) < 0
+                  ? 'var(--fortune-expense-color)'
+                  : 'var(--fortune-income-color)'
+            }"
           >
             {{
               formatMoneyByCurrency(

@@ -37,26 +37,13 @@
           <el-option label="停用" :value="false" />
         </el-select>
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm()">
-          重置
-        </el-button>
-        <el-button
-          v-show="width <= 1280"
-          type="text"
-          @click="expanded = !expanded"
-        >
-          {{ expanded ? "收起" : "展开" }}
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        v-model:expanded="expanded"
+        :loading="loading"
+        :show-expand="canExpand"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar title="账本管理" :columns="columns" @refresh="onSearch">
       <template #buttons>
@@ -160,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { PureTableBar } from "@/components/RePureTableBar";
 import PureTable from "@pureadmin/table";
 import { onMounted, ref } from "vue";
@@ -168,8 +156,6 @@ import AddFill from "@iconify-icons/ri/add-circle-line";
 import { BookVo } from "@/api/fortune/book";
 import BookForm from "./book-form.vue";
 import { useHook } from "./utils/hook";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import { getEnableGroupList, GroupVo } from "@/api/fortune/group";
 import { message } from "@/utils/message";
 import { useRouter } from "vue-router";
@@ -204,7 +190,7 @@ const modalVisible = ref(false);
 const groupOptions = ref<Array<GroupVo>>();
 const router = useRouter();
 
-const { expanded, width, isVisible } = useResponsiveForm();
+const { expanded, canExpand, isVisible } = useResponsiveForm(3);
 
 onMounted(async () => {
   const groupRes = await getEnableGroupList();

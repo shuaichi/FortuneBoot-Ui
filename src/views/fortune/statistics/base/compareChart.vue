@@ -19,7 +19,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import * as echarts from "echarts";
 import type { BillCompareVo } from "@/api/fortune/include";
-import { EXPENSE_COLOR, INCOME_COLOR } from "./constants";
+import { useFinanceColor } from "./constants";
 
 const props = withDefaults(
   defineProps<{
@@ -34,6 +34,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ retry: [] }>();
 const chartRef = ref<HTMLElement | null>(null);
+const { incomeColor, expenseColor } = useFinanceColor();
 let chartInstance: echarts.ECharts | null = null;
 
 function formatCurrency(value: number) {
@@ -99,13 +100,13 @@ function updateChart() {
           name: "收入",
           type: "bar",
           data: props.data.map(item => item.income),
-          itemStyle: { color: INCOME_COLOR, borderRadius: [4, 4, 0, 0] }
+          itemStyle: { color: incomeColor.value, borderRadius: [4, 4, 0, 0] }
         },
         {
           name: "支出",
           type: "bar",
           data: props.data.map(item => item.expense),
-          itemStyle: { color: EXPENSE_COLOR, borderRadius: [4, 4, 0, 0] }
+          itemStyle: { color: expenseColor.value, borderRadius: [4, 4, 0, 0] }
         }
       ]
     },
@@ -130,7 +131,14 @@ function handleResize() {
 }
 
 watch(
-  () => [props.data, props.loading, props.error, props.showAmount],
+  () => [
+    props.data,
+    props.loading,
+    props.error,
+    props.showAmount,
+    incomeColor.value,
+    expenseColor.value
+  ],
   renderChart,
   {
     deep: true,

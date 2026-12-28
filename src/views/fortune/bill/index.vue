@@ -16,6 +16,20 @@
     />
 
     <PureTableBar :title="tableTitle" :columns="columns" @refresh="onSearch">
+      <template #title>
+        <p class="font-bold truncate text-sm sm:text-base">
+          <span>账单管理　|　总收入：</span>
+          <span class="font-mono" style="color: var(--fortune-income-color)"
+            >{{ billStatistics?.income ?? 0 }}元</span
+          >
+          <span>　|　总支出：</span>
+          <span class="font-mono" style="color: var(--fortune-expense-color)"
+            >{{ billStatistics?.expense ?? 0 }}元</span
+          >
+          <span>　|　总结余：</span>
+          <span class="font-mono">{{ billStatistics?.surplus ?? 0 }}元</span>
+        </p>
+      </template>
       <template #buttons>
         <el-button
           v-if="canCurrentGroupActor"
@@ -57,7 +71,6 @@
           border
           align-whole="center"
           showOverflowTooltip
-          table-layout="auto"
           :loading="loading"
           :size="size"
           adaptive
@@ -149,8 +162,6 @@
       :book-id="searchForm.bookId"
       @success="onSearch"
     />
-
-    <GlobalAddBtn v-if="canCurrentGroupActor" />
   </div>
 </template>
 
@@ -172,7 +183,6 @@ import { message } from "@/utils/message";
 import BillForm from "./bill-form.vue";
 import BillImportDialog from "./bill-import-dialog.vue";
 import BillSearchForm from "./components/bill-search-form.vue";
-import GlobalAddBtn from "./global-add-bill-button.vue";
 
 import { useHook } from "./utils/hook";
 import { BookVo, getEnableBookList } from "@/api/fortune/book";

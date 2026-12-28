@@ -122,11 +122,11 @@ const ringText = computed(() => {
         font-weight: 500;
 
         &.is-up {
-          color: #f56c6c;
+          color: var(--fortune-income-color);
         }
 
         &.is-down {
-          color: #67c23a;
+          color: var(--fortune-expense-color);
         }
       }
     }

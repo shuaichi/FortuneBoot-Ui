@@ -200,35 +200,20 @@
       </el-select>
     </el-form-item>
 
-    <el-form-item class="fortune-search-buttons">
-      <el-button
-        :icon="useRenderIcon(Refresh)"
-        class="mr-1"
-        @click="$emit('reset')"
-      >
-        重置
-      </el-button>
-      <el-button
-        type="primary"
-        :icon="useRenderIcon(Search)"
-        @click="$emit('search')"
-      >
-        搜索
-      </el-button>
-      <el-button link type="primary" class="ml-1" @click="expanded = !expanded">
-        {{ expanded ? "收起" : "展开" }}
-      </el-button>
-    </el-form-item>
+    <FortuneSearchActions
+      v-model:expanded="expanded"
+      :show-expand="canExpand"
+      @search="$emit('search')"
+      @reset="$emit('reset')"
+    />
   </el-form>
 </template>
 
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import { computed } from "vue";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import { getAccountIcon } from "@/utils/accountIcon";
-import Search from "@iconify-icons/ep/search";
-import Refresh from "@iconify-icons/ep/refresh";
 import type { GroupVo } from "@/api/fortune/group";
 import type { BookVo } from "@/api/fortune/book";
 import type { AccountVo } from "@/api/fortune/account";
@@ -263,7 +248,11 @@ const emit = defineEmits([
 
 /** 前 3 个基础项（分组/账本/时间）恒显，账单类型显示时基础项 +1 */
 const baseCount = computed(() => (props.showBillType ? 4 : 3));
-const { expanded, isVisible } = useResponsiveForm();
+const totalItemCount = computed(() => baseCount.value + 5);
+const { expanded, canExpand, isVisible } = useResponsiveForm(
+  totalItemCount,
+  baseCount
+);
 
 const localGroupId = computed({
   get: () => props.groupId,

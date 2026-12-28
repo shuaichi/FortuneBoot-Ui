@@ -28,19 +28,12 @@
           clearable
         />
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm()">
-          重置
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        :loading="loading"
+        :expandable="false"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar title="账本回收站" :columns="columns" @refresh="onSearch">
       <template v-slot="{ size, dynamicColumns }">
@@ -89,12 +82,10 @@
   </div>
 </template>
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import PureTableBar from "@/components/RePureTableBar/src/bar";
-import Search from "@iconify-icons/ep/search";
 import PureTable from "@pureadmin/table";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { computed, onMounted, reactive, ref } from "vue";
-import Refresh from "@iconify-icons/ep/refresh";
 import {
   bookPutBackApi,
   BookQuery,

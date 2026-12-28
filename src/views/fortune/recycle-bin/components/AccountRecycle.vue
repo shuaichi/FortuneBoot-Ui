@@ -42,26 +42,13 @@
           clearable
         />
       </el-form-item>
-      <el-form-item class="fortune-search-buttons">
-        <el-button
-          type="primary"
-          :icon="useRenderIcon(Search)"
-          :loading="loading"
-          @click="onSearch()"
-        >
-          搜索
-        </el-button>
-        <el-button :icon="useRenderIcon(Refresh)" @click="resetForm()">
-          重置
-        </el-button>
-        <el-button
-          v-show="width <= 1280"
-          type="text"
-          @click="expanded = !expanded"
-        >
-          {{ expanded ? "收起" : "展开" }}
-        </el-button>
-      </el-form-item>
+      <FortuneSearchActions
+        v-model:expanded="expanded"
+        :loading="loading"
+        :show-expand="canExpand"
+        @search="onSearch()"
+        @reset="resetForm()"
+      />
     </el-form>
     <PureTableBar title="账户回收站" :columns="columns" @refresh="onSearch">
       <template v-slot="{ size, dynamicColumns }">
@@ -115,10 +102,9 @@
   </div>
 </template>
 <script setup lang="ts">
+import FortuneSearchActions from "@/views/fortune/components/FortuneSearchActions.vue";
 import PureTableBar from "@/components/RePureTableBar/src/bar";
-import Search from "@iconify-icons/ep/search";
 import PureTable from "@pureadmin/table";
-import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { computed, onMounted, reactive, ref, watch, h } from "vue";
 import { canGroupActorRole } from "@/utils/fortunePerm";
 import { IconifyIconOnline } from "@/components/ReIcon";
@@ -130,7 +116,6 @@ import {
   AccountVo,
   getFortuneAccountPage
 } from "@/api/fortune/account";
-import Refresh from "@iconify-icons/ep/refresh";
 import {
   getDefaultGroupId,
   getEnableGroupList,
@@ -236,7 +221,7 @@ const canManageRecycle = computed(() => {
   return canGroupActorRole(currentGroup?.roleType);
 });
 
-const { expanded, width, isVisible } = useResponsiveForm();
+const { expanded, canExpand, isVisible } = useResponsiveForm(3);
 
 onMounted(async () => {
   const [groupRes, defaultGroupId] = await Promise.all([

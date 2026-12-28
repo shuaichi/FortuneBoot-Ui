@@ -91,6 +91,10 @@ const processedData = computed(() => {
   }));
 });
 
+import { hexToRgba, useFinanceColor } from "@/utils/financeColor";
+
+const { expenseColor } = useFinanceColor();
+
 const chartOptions = computed(() => ({
   title: {
     text: "支出趋势图",
@@ -128,7 +132,7 @@ const chartOptions = computed(() => ({
   },
   series: [
     {
-      name: "收入",
+      name: "支出",
       type: "line",
       data: processedData.value.map(item => item.value),
       smooth: true,
@@ -142,19 +146,17 @@ const chartOptions = computed(() => ({
           colorStops: [
             {
               offset: 0,
-              // 渐变底色
-              color: "rgba(64, 158, 255, 0.6)"
+              color: hexToRgba(expenseColor.value, 0.48)
             },
             {
               offset: 1,
-              color: "rgba(64, 158, 255, 0.01)"
+              color: hexToRgba(expenseColor.value, 0.02)
             }
           ]
         }
       },
       itemStyle: {
-        // 线条颜色
-        color: "#409EFF"
+        color: expenseColor.value
       }
     }
   ],
