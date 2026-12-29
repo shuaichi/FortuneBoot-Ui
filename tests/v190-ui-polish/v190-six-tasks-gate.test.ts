@@ -69,7 +69,7 @@ import TotalAssetsPie from "@/views/welcome/chart/TotalAssetsPie.vue";
 import AvatarStorageCard from "@/views/system/config/avatar-storage-card.vue";
 import { useUserStoreHook } from "@/store/modules/user";
 
-describe("FortuneBoot v1.9.0 跨端 6 项生产级修复与增强门禁套件", () => {
+describe("FortuneBoot v1.9.1 跨端 6 项生产级修复、版本对齐与增强门禁套件", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     window.localStorage.clear();
@@ -288,6 +288,17 @@ describe("FortuneBoot v1.9.0 跨端 6 项生产级修复与增强门禁套件", 
       expect(loginCss).not.toContain("width: 100vw;\n  height: 100vh;");
       expect(loginCss).toContain("backdrop-filter: blur(12px);");
       expect(loginCss).toContain("html.dark .login-footer__pill");
+
+      const pkgJson = JSON.parse(
+        readFileSync(resolve(rootDir, "package.json"), "utf-8")
+      );
+      const serverCfgJson = JSON.parse(
+        readFileSync(resolve(rootDir, "public/serverConfig.json"), "utf-8")
+      );
+      expect(pkgJson.version).toBe("1.9.1");
+      expect(serverCfgJson.Version).toBe("1.9.1");
+      expect(loginVue).toContain("version: {{ appVersion }}");
+      expect(loginVue).toContain('"1.9.1"');
     });
   });
 

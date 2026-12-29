@@ -43,6 +43,7 @@ import Lock from "@iconify-icons/ri/lock-fill";
 import User from "@iconify-icons/ri/user-3-fill";
 import * as CommonAPI from "@/api/common/login";
 import { useUserStoreHook } from "@/store/modules/user";
+import { getConfig as getPlatformConfig } from "@/config";
 import { getApiVersion, getICP } from "@/api/common/login";
 
 defineOptions({
@@ -65,6 +66,7 @@ const isRememberMe = ref(false);
 const ruleFormRef = ref<FormInstance>();
 // 判断登录页面显示哪个组件（0：登录（默认）、1：手机登录、2：二维码登录、3：注册、4：忘记密码）
 const currentPage = ref(0);
+const appVersion = computed(() => getPlatformConfig()?.Version || "1.9.1");
 const apiVersion = ref<string>(null);
 const icp = ref<string>(null);
 
@@ -364,7 +366,7 @@ onBeforeUnmount(() => {
           {{ icp || "加载备案信息中..." }}
         </el-link>
         <span class="login-footer__divider" aria-hidden="true">|</span>
-        <span>version: 1.9.0</span>
+        <span>version: {{ appVersion }}</span>
         <span class="login-footer__divider" aria-hidden="true">|</span>
         <span>api-version: {{ apiVersion || "--" }}</span>
       </div>
