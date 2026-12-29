@@ -6,15 +6,20 @@ import { isAllEmpty } from "@pureadmin/utils";
 import { ref, nextTick, computed } from "vue";
 import { useNav } from "@/layout/hooks/useNav";
 import { usePermissionStoreHook } from "@/store/modules/permission";
+import ConnectAppDialog from "@/components/ReConnectAppDialog/index.vue";
+import UserLine from "@iconify-icons/ri/user-3-line";
+import SmartphoneLine from "@iconify-icons/ri/smartphone-line";
 import LogoutCircleRLine from "@iconify-icons/ri/logout-circle-r-line";
 import Setting from "@iconify-icons/ri/settings-3-line";
 
 const menuRef = ref();
+const connectAppVisible = ref(false);
 
 const {
   route,
   title,
   logout,
+  userProfile,
   backTopMenu,
   onPanel,
   username,
@@ -59,15 +64,23 @@ nextTick(() => {
       <Search />
       <!-- 通知 -->
       <Notice id="header-notice" />
-      <!-- 退出登录 -->
+      <!-- 用户下拉菜单 -->
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover">
-          <img :src="userAvatar" :style="avatarsStyle" />
+          <img :src="userAvatar" :style="avatarsStyle" alt="头像" />
           <p v-if="username" class="dark:text-white">{{ username }}</p>
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="logout">
+            <el-dropdown-item @click="userProfile">
+              <IconifyIconOffline :icon="UserLine" style="margin: 5px" />
+              个人中心
+            </el-dropdown-item>
+            <el-dropdown-item @click="connectAppVisible = true">
+              <IconifyIconOffline :icon="SmartphoneLine" style="margin: 5px" />
+              连接手机 App
+            </el-dropdown-item>
+            <el-dropdown-item divided @click="logout">
               <IconifyIconOffline
                 :icon="LogoutCircleRLine"
                 style="margin: 5px"
@@ -85,6 +98,8 @@ nextTick(() => {
         <IconifyIconOffline :icon="Setting" />
       </span>
     </div>
+
+    <ConnectAppDialog v-model="connectAppVisible" />
   </div>
 </template>
 
@@ -94,11 +109,11 @@ nextTick(() => {
 }
 
 .logout {
-  max-width: 120px;
+  min-width: 152px;
 
   ::v-deep(.el-dropdown-menu__item) {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     min-width: 100%;
   }
 }

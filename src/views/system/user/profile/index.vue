@@ -2,11 +2,15 @@
 import resetPwd from "./resetPwd.vue";
 import userInfo from "./userInfo.vue";
 import userAvatar from "./userAvatar.vue";
+import ConnectAppDialog from "@/components/ReConnectAppDialog/index.vue";
+import { useRenderIcon } from "@/components/ReIcon/src/hooks";
+import SmartphoneLine from "@iconify-icons/ri/smartphone-line";
 import { onMounted, reactive, ref } from "vue";
 import { getUserProfileApi, UserDTO } from "@/api/system/user";
 import type { UserProfileRequest } from "@/api/system/user";
 
 const activeTab = ref("userinfo");
+const connectAppVisible = ref(false);
 const state = reactive({
   user: {},
   roleName: "",
@@ -39,8 +43,18 @@ const refreshProfile = async (payload?: UserProfileRequest) => {
       <el-col :span="6" :xs="24">
         <el-card class="box-card">
           <template v-slot:header>
-            <div class="clearfix">
+            <div class="flex items-center justify-between gap-2">
               <span>个人信息</span>
+              <el-button
+                type="primary"
+                plain
+                size="small"
+                :icon="useRenderIcon(SmartphoneLine)"
+                data-testid="profile-connect-app-btn"
+                @click="connectAppVisible = true"
+              >
+                连接手机 App
+              </el-button>
             </div>
           </template>
           <div>
@@ -91,5 +105,7 @@ const refreshProfile = async (payload?: UserProfileRequest) => {
         </el-card>
       </el-col>
     </el-row>
+
+    <ConnectAppDialog v-model="connectAppVisible" />
   </div>
 </template>

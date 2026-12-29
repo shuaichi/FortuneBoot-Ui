@@ -1,5 +1,8 @@
 <template>
-  <el-card class="summary-card" :style="{ '--accent': accent }">
+  <el-card
+    class="summary-card"
+    :style="{ '--accent': accentColor, '--accent-solid': solidColor }"
+  >
     <div class="summary-icon">
       <el-icon>
         <component :is="icon" />
@@ -26,11 +29,20 @@
 <script setup lang="ts">
 import { computed, type Component } from "vue";
 
+/**
+ * 统计汇总指标卡片：
+ * 【工程约束 / 防误报】严格区分数字前景文本色（`accent` / `foreground`）与实心圆形图标背景色（`solidFill`），
+ * 确保暗黑模式下数字使用提亮前景色（如 `#FF6961` / `#34D364` / `#60A5FA` / `#FFB340`），
+ * 而实心圆底始终使用深实心色（如 `#C91F16` / `#157330` / `#0A60DB` / `#9A5200`）配 `#FFFFFF` 白色图标维持 WCAG AA+ 高对比度。
+ */
 const props = defineProps<{
   label: string;
   value: number | string;
   icon: Component;
+  /** 数字文本前景色（foreground） */
   accent?: string;
+  /** 实心圆形图标底色（solidFill），未传时默认跟随 accent 或焦点蓝实心色 */
+  solidFill?: string;
   currency?: string;
   /** 环比百分比，正数上升 */
   ringRate?: number;
@@ -40,7 +52,10 @@ const props = defineProps<{
   showAmount?: boolean;
 }>();
 
-const accent = computed(() => props.accent || "#409eff");
+const accentColor = computed(() => props.accent || "var(--fortune-focus-blue)");
+const solidColor = computed(
+  () => props.solidFill || props.accent || "var(--fortune-focus-blue-solid)"
+);
 
 const displayValue = computed(() => {
   if (props.plain || typeof props.value === "string") {
@@ -85,12 +100,13 @@ const ringText = computed(() => {
 
   .summary-icon {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 60px;
     height: 60px;
     margin-right: 16px;
-    background-color: var(--accent);
+    background-color: var(--accent-solid);
     border-radius: 50%;
 
     .el-icon {
@@ -106,7 +122,7 @@ const ringText = computed(() => {
     .summary-label {
       margin-bottom: 8px;
       font-size: 14px;
-      color: #909399;
+      color: var(--fortune-slate-color, var(--el-text-color-secondary));
     }
 
     .summary-value {

@@ -13,6 +13,7 @@ import { useUserStoreHook } from "@/store/modules/user";
 import { deleteSystemConfig } from "@/api/system/config";
 
 import AddConfigForm from "@/views/system/config/add-config-form.vue";
+import AvatarStorageCard from "@/views/system/config/avatar-storage-card.vue";
 import { message } from "@/utils/message";
 
 defineOptions({
@@ -65,6 +66,9 @@ const handleDelete = async (row: any) => {
 
 <template>
   <div class="main">
+    <!-- 超管专属：用户头像数据库 BLOB / 安全磁盘双模存储策略与一键无损迁移 -->
+    <AvatarStorageCard />
+
     <!-- 搜索表单 -->
     <el-form
       ref="searchFormRef"

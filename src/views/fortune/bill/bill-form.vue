@@ -1872,7 +1872,7 @@ defineExpose({
   line-height: 1;
   color: var(--el-text-color-regular, #606266);
   cursor: pointer;
-  background: #fff;
+  background: var(--el-bg-color);
   border: 1px dashed var(--el-border-color, #dcdfe6);
   border-radius: 14px;
   transition: all 0.2s;
@@ -1885,15 +1885,15 @@ defineExpose({
 }
 
 .extra-add-btn--fee:hover {
-  color: #e6a23c;
-  background: #fdf6ec;
-  border-color: #e6a23c;
+  color: var(--fortune-amber-color);
+  background: var(--fortune-amber-bg);
+  border-color: var(--fortune-amber-color);
 }
 
 .extra-add-btn--discount:hover {
-  color: #67c23a;
-  background: #f0f9eb;
-  border-color: #67c23a;
+  color: var(--fortune-expense-color);
+  background: var(--fortune-expense-bg);
+  border-color: var(--fortune-expense-color);
 }
 
 .extra-row {
@@ -1902,16 +1902,16 @@ defineExpose({
   align-items: center;
   padding: 6px 8px;
   margin-top: 8px;
-  background: #fff;
+  background: var(--el-bg-color);
   border-radius: 6px;
 }
 
 .extra-row--fee {
-  border-left: 3px solid #e6a23c;
+  border-left: 3px solid var(--fortune-amber-color);
 }
 
 .extra-row--discount {
-  border-left: 3px solid #67c23a;
+  border-left: 3px solid var(--fortune-expense-color);
 }
 
 .extra-chip {
@@ -1923,13 +1923,13 @@ defineExpose({
 }
 
 .extra-chip--fee {
-  color: #b88230;
-  background: #fdf6ec;
+  color: var(--fortune-amber-color);
+  background: var(--fortune-amber-bg);
 }
 
 .extra-chip--discount {
-  color: #529b2e;
-  background: #f0f9eb;
+  color: var(--fortune-expense-color);
+  background: var(--fortune-expense-bg);
 }
 
 .extra-amount {

@@ -244,13 +244,22 @@
         </el-col>
         <el-col :span="12">
           <el-form-item label="固定付息日" prop="payDay">
-            <el-input-number
-              v-model="formData.payDay"
-              :min="1"
-              :max="31"
-              placeholder="选填 1~31（留空按起存日对日）"
-              style="width: 100%"
-            />
+            <div class="w-full">
+              <el-input-number
+                v-model="formData.payDay"
+                :min="1"
+                :max="31"
+                placeholder="选填 1~31（留空按起存日对日）"
+                style="width: 100%"
+              />
+              <div
+                v-if="customPayDayHint"
+                data-testid="custom-payday-hint"
+                class="mt-1.5 text-xs leading-snug text-[var(--fortune-focus-blue,#0059d6)]"
+              >
+                {{ customPayDayHint }}
+              </div>
+            </div>
           </el-form-item>
         </el-col>
       </el-row>
@@ -431,6 +440,8 @@ import type { PayeeVo } from "@/api/fortune/payee";
 import type { CategoryVo } from "@/api/fortune/category";
 import {
   defaultDayCountByCurrency,
+  isHeterogeneousDepositPayDay,
+  resolveRecommendedDayCountType,
   DEPOSIT_DAY_COUNT_OPTIONS,
   DEPOSIT_FUNDING_MODE_OPTIONS,
   DEPOSIT_INTEREST_TYPE_OPTIONS,
@@ -510,6 +521,22 @@ const cnyUppercaseHint = computed(() =>
   toChineseFinancialUppercase(formData.principal, selectedCurrency.value)
 );
 
+const isCustomPayDay = computed(() =>
+  isHeterogeneousDepositPayDay(
+    formData.interestType,
+    formData.startDate,
+    formData.payDay
+  )
+);
+
+const customPayDayHint = computed(() => {
+  if (!isCustomPayDay.value) return "";
+  if (Number(formData.dayCountType) === 3) {
+    return `首期将于次月/下一周期固定付息日（${formData.payDay} 日）合并计息结付，已自动推荐银行异日付息通用的实际天数 (Actual/360)。`;
+  }
+  return `首期将于次月/下一周期固定付息日（${formData.payDay} 日）合并计息结付（30/360 基准下到期末期自动找平全期总息）。`;
+});
+
 const rules: FormRules = {
   bankAccountId: [
     { required: true, message: "请选择关联储蓄卡账户", trigger: "change" }
@@ -537,12 +564,22 @@ function handleFundingModeSelect(val: number) {
   formData.fundingMode = val;
 }
 
+function syncRecommendedDayCount(currencyOverride?: string | null) {
+  if (dayCountManuallySet.value) return;
+  formData.dayCountType = resolveRecommendedDayCountType({
+    currencyCode: currencyOverride ?? selectedCurrency.value,
+    interestType: formData.interestType,
+    startDate: formData.startDate,
+    payDay: formData.payDay
+  });
+}
+
 function handleBankAccountChange(accountId: number) {
   const acc = checkingAccounts.value.find(
     a => Number(a.accountId) === Number(accountId)
   );
-  if (acc && !dayCountManuallySet.value) {
-    formData.dayCountType = defaultDayCountByCurrency(acc.currencyCode);
+  if (acc) {
+    syncRecommendedDayCount(acc.currencyCode);
   }
 }
 
@@ -664,6 +701,13 @@ watch(
     }
   },
   { immediate: true }
+);
+
+watch(
+  () => [formData.interestType, formData.startDate, formData.payDay],
+  () => {
+    syncRecommendedDayCount();
+  }
 );
 
 watch(

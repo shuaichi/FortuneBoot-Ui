@@ -88,6 +88,18 @@ export interface PasswordRequest {
   password: string;
 }
 
+/**
+ * 移动端 App 连接与自签 TLS 证书 64 位安全指纹配对信息（仅限已登录态返回）
+ */
+export interface AppPairingInfoDTO {
+  tlsActive: boolean;
+  serverPort?: number;
+  fingerprintSource?: "JVM_KEYSTORE" | "JVM_PEM_CERT" | "ENV_SHA256" | "NONE";
+  certSha256Fingerprint?: string;
+  oob8?: string;
+  pairingUri?: string;
+}
+
 /** 获取用户列表 */
 export const getUserListApi = (params?: UserQuery) => {
   return http.request<ResponseData<PageDTO<UserDTO>>>("get", "/system/users", {
@@ -183,5 +195,13 @@ export const getUserProfileApi = () => {
   return http.request<ResponseData<UserProfileDTO>>(
     "get",
     "/system/user/profile"
+  );
+};
+
+/** 获取移动端 App 连接地址与 TLS 自签证书 64 位 SHA-256 指纹配对信息（仅限已登录态） */
+export const getAppPairingInfoApi = () => {
+  return http.request<ResponseData<AppPairingInfoDTO>>(
+    "get",
+    "/system/user/profile/appPairingInfo"
   );
 };

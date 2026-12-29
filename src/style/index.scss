@@ -20,18 +20,38 @@
   --menu-title-hover: #fff;
   --menu-active-before: #4091f7;
 
-  /* 全站收支语义色默认值：红收绿支（mode_a 国内默认，运行时由 financeColor.ts 动态接管） */
+  /* 全站收支与资产语义色默认值：100% 对齐移动端 58 色白名单（mode_a 国内默认，运行时由 financeColor.ts 动态接管） */
   --fortune-income-color: #c91f16;
   --fortune-expense-color: #157330;
-  --fortune-income-bg: #fdecec;
-  --fortune-expense-bg: #e8f5e9;
+  --fortune-income-bg: #fef2f2;
+  --fortune-expense-bg: #f0fdfa;
+  --fortune-income-solid: #c91f16;
+  --fortune-expense-solid: #157330;
+  --fortune-focus-blue: #0059d6;
+  --fortune-focus-blue-bg: #f0f7ff;
+  --fortune-focus-blue-solid: #0059d6;
+  --fortune-amber-color: #9a5200;
+  --fortune-amber-bg: #fffbeb;
+  --fortune-amber-solid: #9a5200;
+  --fortune-slate-color: #475569;
+  --fortune-slate-solid: #475569;
 }
 
 html.dark {
   --fortune-income-color: #ff6961;
   --fortune-expense-color: #34d364;
-  --fortune-income-bg: rgb(255 105 97 / 16%);
-  --fortune-expense-bg: rgb(52 211 100 / 16%);
+  --fortune-income-bg: #281114;
+  --fortune-expense-bg: #082421;
+  --fortune-income-solid: #c91f16;
+  --fortune-expense-solid: #157330;
+  --fortune-focus-blue: #60a5fa;
+  --fortune-focus-blue-bg: #132038;
+  --fortune-focus-blue-solid: #0a60db;
+  --fortune-amber-color: #ffb340;
+  --fortune-amber-bg: #241a08;
+  --fortune-amber-solid: #9a5200;
+  --fortune-slate-color: #a1a1aa;
+  --fortune-slate-solid: #475569;
 }
 
 /* 灰色模式 */

@@ -43,6 +43,7 @@
         :value="assetsLiabilities.totalAssets"
         :icon="Wallet"
         :accent="incomeColor"
+        :solid-fill="incomeSolidColor"
         :currency="currentCurrency"
       />
       <summary-card
@@ -50,13 +51,15 @@
         :value="assetsLiabilities.totalLiabilities"
         :icon="Money"
         :accent="expenseColor"
+        :solid-fill="expenseSolidColor"
         :currency="currentCurrency"
       />
       <summary-card
         label="净资产"
         :value="assetsLiabilities.netAssets"
         :icon="TrendCharts"
-        accent="#409eff"
+        :accent="focusBlueColor"
+        :solid-fill="focusBlueSolidColor"
         :currency="currentCurrency"
       />
     </div>
@@ -182,6 +185,7 @@ import { message } from "@/utils/message";
 import SummaryCard from "../base/summaryCard.vue";
 import TrendChart from "../base/trendChart.vue";
 import { trendGranularityOptions, useFinanceColor } from "../base/constants";
+import { FINANCE_SEMANTIC_TOKENS } from "@/utils/financeColor";
 import {
   getDefaultGroupId,
   getEnableGroupList,
@@ -203,7 +207,16 @@ import {
 } from "@/api/fortune/include";
 import { Wallet, Money, TrendCharts } from "@element-plus/icons-vue";
 
-const { incomeColor, expenseColor } = useFinanceColor();
+const {
+  isDark,
+  incomeColor,
+  expenseColor,
+  incomeSolidColor,
+  expenseSolidColor,
+  focusBlueColor,
+  focusBlueSolidColor,
+  amberColor
+} = useFinanceColor();
 const filterForm = reactive<{ groupId?: number }>({});
 const groupOptions = ref<Array<GroupVo>>([]);
 const accountOptions = ref<Array<AccountVo>>([]);
@@ -238,9 +251,12 @@ const formatCurrency = (value: number) =>
   }).format(value);
 
 function progressColor(rate: number) {
-  if (rate >= 80) return "#f56c6c";
-  if (rate >= 50) return "#e6a23c";
-  return "#67c23a";
+  const tokens = isDark.value
+    ? FINANCE_SEMANTIC_TOKENS.dark
+    : FINANCE_SEMANTIC_TOKENS.light;
+  if (rate >= 80) return tokens.vermilion;
+  if (rate >= 50) return amberColor.value;
+  return tokens.emerald;
 }
 
 async function loadNetAssetsTrend() {
@@ -287,7 +303,7 @@ async function loadGroupData() {
     accountOptions.value = accountsRes.data || [];
     selectedAccountId.value = accountOptions.value[0]?.accountId;
     await Promise.all([loadNetAssetsTrend(), loadBalanceTrend()]);
-  } catch (error) {
+  } catch {
     message("加载资产负债数据失败", { type: "error" });
   } finally {
     typeLoading.value = false;
@@ -383,7 +399,7 @@ onMounted(async () => {
       justify-content: space-between;
       margin-top: 12px;
       font-size: 12px;
-      color: #909399;
+      color: var(--fortune-slate-color);
     }
   }
 }

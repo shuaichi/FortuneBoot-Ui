@@ -1,5 +1,5 @@
 <template>
-  <div class="income-expense-trend">
+  <div ref="containerRef" class="income-expense-trend">
     <div class="income-expense-trend__controls">
       <el-radio-group v-model="granularity" size="small" @change="loadTrend">
         <el-radio-button
@@ -33,7 +33,11 @@
     <div v-else-if="!hasData" class="income-expense-trend__state">
       <el-empty description="暂无数据" />
     </div>
-    <div v-else ref="chartRef" class="income-expense-trend__canvas" />
+    <div
+      v-show="!loading && !error && hasData"
+      ref="chartRef"
+      class="income-expense-trend__canvas"
+    />
   </div>
 </template>
 
@@ -68,15 +72,23 @@ const props = withDefaults(
   { currency: "CNY", showAmount: false }
 );
 
-const { incomeColor, expenseColor } = useFinanceColor();
+const {
+  financeColorMode,
+  isDark,
+  incomeColor,
+  expenseColor,
+  describeFinanceColorMode
+} = useFinanceColor();
 const granularity = ref<TrendTimeGranularity>(TrendTimeGranularity.Weekly);
 const timePoint = ref(dayjs().format("YYYY-MM-DD"));
 const incomeData = ref<LineVo[]>([]);
 const expenseData = ref<LineVo[]>([]);
 const loading = ref(false);
 const error = ref(false);
+const containerRef = ref<HTMLElement | null>(null);
 const chartRef = ref<HTMLElement | null>(null);
 let chartInstance: echarts.ECharts | null = null;
+let resizeObserver: ResizeObserver | null = null;
 let requestId = 0;
 
 const pickerType = computed<"date" | "month" | "year">(() => {
@@ -102,6 +114,25 @@ const pickerPlaceholder = computed(() => {
 const hasData = computed(
   () => incomeData.value.length > 0 || expenseData.value.length > 0
 );
+
+const ariaDescription = computed(() => {
+  const { label, incomeColorName, expenseColorName } = describeFinanceColorMode(
+    financeColorMode.value
+  );
+  const visibilityNote = props.showAmount ? "" : "金额已隐藏；";
+  return `收入与支出趋势图（当前配色方案：${label}），${visibilityNote}收入使用${incomeColorName}实线，支出使用${expenseColorName}虚线。`;
+});
+
+function readCssVar(name: string, fallback: string): string {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return fallback;
+  }
+  const value = window
+    .getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
+  return value || fallback;
+}
 
 function normalizeTimePoint() {
   if (granularity.value === TrendTimeGranularity.Monthly) {
@@ -141,14 +172,20 @@ function updateChart() {
   const labels = Array.from(
     new Set([...incomeByName.keys(), ...expenseByName.keys()])
   );
+  const axisTextColor = readCssVar(
+    "--el-text-color-regular",
+    isDark.value ? "#CFD3DC" : "#606266"
+  );
+  const splitLineColor = readCssVar(
+    "--el-border-color-lighter",
+    isDark.value ? "#262727" : "#EBEEF5"
+  );
 
   chartInstance.setOption(
     {
       aria: {
         enabled: true,
-        description: props.showAmount
-          ? "收入与支出趋势图，收入使用红色折线，支出使用绿色虚线。"
-          : "收入与支出趋势图，金额已隐藏；收入使用红色折线，支出使用绿色虚线。"
+        description: ariaDescription.value
       },
       tooltip: {
         trigger: "axis",
@@ -167,7 +204,11 @@ function updateChart() {
             )
             .join("<br/>")}`
       },
-      legend: { data: ["收入", "支出"], top: 0 },
+      legend: {
+        data: ["收入", "支出"],
+        top: 0,
+        textStyle: { color: axisTextColor }
+      },
       grid: {
         left: "3%",
         right: "4%",
@@ -178,11 +219,17 @@ function updateChart() {
       xAxis: {
         type: "category",
         data: labels,
-        axisLabel: { interval: 0, rotate: labels.length > 12 ? 45 : 0 }
+        axisLabel: {
+          color: axisTextColor,
+          interval: 0,
+          rotate: labels.length > 12 ? 45 : 0
+        }
       },
       yAxis: {
         type: "value",
+        splitLine: { lineStyle: { color: splitLineColor } },
         axisLabel: {
+          color: axisTextColor,
           formatter: (value: number) =>
             props.showAmount
               ? value >= 10000
@@ -257,7 +304,7 @@ async function loadTrend() {
     if (currentRequestId !== requestId) return;
     incomeData.value = incomeRes.data || [];
     expenseData.value = expenseRes.data || [];
-  } catch (requestError) {
+  } catch {
     if (currentRequestId === requestId) error.value = true;
   } finally {
     if (currentRequestId === requestId) loading.value = false;
@@ -273,17 +320,34 @@ watch(
   () => loadTrend()
 );
 watch(
-  () => [props.showAmount, incomeColor.value, expenseColor.value],
+  () => [
+    props.showAmount,
+    props.currency,
+    financeColorMode.value,
+    isDark.value,
+    incomeColor.value,
+    expenseColor.value
+  ],
   () => updateChart()
 );
 watch([incomeData, expenseData, loading, error], renderChart, { deep: true });
+
 onMounted(() => {
   window.addEventListener("resize", handleResize);
+  if (typeof ResizeObserver !== "undefined" && containerRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      chartInstance?.resize();
+    });
+    resizeObserver.observe(containerRef.value);
+  }
   loadTrend();
 });
+
 onBeforeUnmount(() => {
   requestId += 1;
   window.removeEventListener("resize", handleResize);
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   chartInstance?.dispose();
   chartInstance = null;
 });

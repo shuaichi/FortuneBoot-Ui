@@ -52,6 +52,7 @@
         :value="displayAmount(orderSummary?.receivableAmount)"
         :icon="Sell"
         :accent="incomeColor"
+        :solid-fill="incomeSolidColor"
         plain
       />
       <summary-card
@@ -59,20 +60,23 @@
         :value="displayAmount(orderSummary?.payableAmount)"
         :icon="ShoppingCart"
         :accent="expenseColor"
+        :solid-fill="expenseSolidColor"
         plain
       />
       <summary-card
         label="待报销"
         :value="displayAmount(orderSummary?.reimbursementAmount)"
         :icon="Tickets"
-        accent="#409eff"
+        :accent="focusBlueColor"
+        :solid-fill="focusBlueSolidColor"
         plain
       />
       <summary-card
         label="逾期"
         :value="displayAmount(overdueTotal)"
         :icon="Warning"
-        accent="#e6a23c"
+        :accent="amberColor"
+        :solid-fill="amberSolidColor"
         plain
       />
     </div>
@@ -178,7 +182,16 @@ import { useFinanceOrderMutationEvents } from "@/views/fortune/finance-order/uti
 
 import { useFinanceColor } from "../base/constants";
 
-const { incomeColor, expenseColor } = useFinanceColor();
+const {
+  incomeColor,
+  expenseColor,
+  incomeSolidColor,
+  expenseSolidColor,
+  focusBlueColor,
+  focusBlueSolidColor,
+  amberColor,
+  amberSolidColor
+} = useFinanceColor();
 const filterForm = reactive<{ groupId?: number; bookId?: number }>({});
 const groupOptions = ref<Array<GroupVo>>([]);
 const bookOptions = ref<Array<BookVo>>([]);

@@ -8,16 +8,21 @@ import { ref, toRaw, watch, onMounted, nextTick } from "vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { getParentPaths, findRouteByPath } from "@/router/utils";
 import { usePermissionStoreHook } from "@/store/modules/permission";
+import ConnectAppDialog from "@/components/ReConnectAppDialog/index.vue";
+import UserLine from "@iconify-icons/ri/user-3-line";
+import SmartphoneLine from "@iconify-icons/ri/smartphone-line";
 import LogoutCircleRLine from "@iconify-icons/ri/logout-circle-r-line";
 import Setting from "@iconify-icons/ri/settings-3-line";
 
 const menuRef = ref();
 const defaultActive = ref(null);
+const connectAppVisible = ref(false);
 
 const {
   route,
   device,
   logout,
+  userProfile,
   onPanel,
   resolvePath,
   username,
@@ -54,12 +59,12 @@ watch(
 <template>
   <div
     v-if="device !== 'mobile'"
-    class="horizontal-header"
     v-loading="usePermissionStoreHook().wholeMenus.length === 0"
+    class="horizontal-header"
   >
     <el-menu
-      router
       ref="menuRef"
+      router
       mode="horizontal"
       class="horizontal-header-menu"
       :default-active="defaultActive"
@@ -92,15 +97,23 @@ watch(
       <Search />
       <!-- 通知 -->
       <Notice id="header-notice" />
-      <!-- 退出登录 -->
+      <!-- 用户下拉菜单 -->
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover select-none">
-          <img :src="userAvatar" :style="avatarsStyle" />
+          <img :src="userAvatar" :style="avatarsStyle" alt="头像" />
           <p v-if="username" class="dark:text-white">{{ username }}</p>
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="logout">
+            <el-dropdown-item @click="userProfile">
+              <IconifyIconOffline :icon="UserLine" style="margin: 5px" />
+              个人中心
+            </el-dropdown-item>
+            <el-dropdown-item @click="connectAppVisible = true">
+              <IconifyIconOffline :icon="SmartphoneLine" style="margin: 5px" />
+              连接手机 App
+            </el-dropdown-item>
+            <el-dropdown-item divided @click="logout">
               <IconifyIconOffline
                 :icon="LogoutCircleRLine"
                 style="margin: 5px"
@@ -118,6 +131,8 @@ watch(
         <IconifyIconOffline :icon="Setting" />
       </span>
     </div>
+
+    <ConnectAppDialog v-model="connectAppVisible" />
   </div>
 </template>
 
@@ -127,11 +142,11 @@ watch(
 }
 
 .logout {
-  max-width: 120px;
+  min-width: 152px;
 
   ::v-deep(.el-dropdown-menu__item) {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     min-width: 100%;
   }
 }

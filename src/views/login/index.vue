@@ -49,7 +49,6 @@ defineOptions({
   name: "Login"
 });
 
-// TODO 当请求验证码过于频繁的话  服务器会报错  但是前端没有反应 这块需要处理一下, 通过axios处理一下
 const captchaCodeBase64 = ref("");
 
 const isCaptchaOn = ref(false);
@@ -73,7 +72,6 @@ const { initStorage } = useLayout();
 initStorage();
 const { dataTheme, dataThemeChange } = useDataThemeChange();
 dataThemeChange();
-// const { title, getDropdownItemStyle, getDropdownItemClass } = useNav();
 const { title } = useNav();
 
 const ruleForm = reactive({
@@ -207,9 +205,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="select-none">
+  <div class="login-page select-none">
     <img :src="bg" class="wave" alt="" />
-    <div class="absolute flex-c right-5 top-3">
+    <div class="login-theme-switch">
       <!-- 主题 -->
       <el-switch
         v-model="dataTheme"
@@ -351,22 +349,26 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <!--  底部  -->
-    <div class="flex items-center justify-center h-full">
-      <div class="flex flex-col items-center justify-center mb-3">
-        <span>Copyright © 2025-2026 FortuneBoot All Rights Reserved. </span>
-        <span>
-          <el-link
-            href="https://beian.miit.gov.cn"
-            rel="external nofollow"
-            target="_blank"
-            type="primary"
-            >{{ icp }}
-          </el-link>
-          | version： 1.9.0 | api-version： {{ apiVersion }}
-        </span>
+    <!-- 首屏一屏置底版权与版本栏（半透明磨砂浅/暗玻璃衬底，彻底消除左侧深蓝波浪撞色） -->
+    <footer class="login-footer">
+      <div class="login-footer__pill">
+        <span>Copyright © 2025-2026 FortuneBoot All Rights Reserved.</span>
+        <span class="login-footer__divider" aria-hidden="true">|</span>
+        <el-link
+          class="login-footer__icp"
+          href="https://beian.miit.gov.cn"
+          rel="external nofollow"
+          target="_blank"
+          type="primary"
+        >
+          {{ icp || "加载备案信息中..." }}
+        </el-link>
+        <span class="login-footer__divider" aria-hidden="true">|</span>
+        <span>version: 1.9.0</span>
+        <span class="login-footer__divider" aria-hidden="true">|</span>
+        <span>api-version: {{ apiVersion || "--" }}</span>
       </div>
-    </div>
+    </footer>
   </div>
 </template>
 
@@ -377,6 +379,12 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 :deep(.el-input-group__append, .el-input-group__prepend) {
   padding: 0;
+}
+
+.login-footer__icp {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fortune-focus-blue, #0059d6);
 }
 
 .translation {

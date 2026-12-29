@@ -136,6 +136,59 @@ export function defaultDayCountByCurrency(
   return 1;
 }
 
+/**
+ * 判断周期付息存单是否设置了与起存日“日”不同的异日固定付息日（如 6 月 15 日起存、每月 20 日固定付息）。
+ */
+export function isHeterogeneousDepositPayDay(
+  interestType?: number | null,
+  startDate?: string | null,
+  payDay?: number | null
+): boolean {
+  if (Number(interestType) !== 2 || payDay == null || !startDate) {
+    return false;
+  }
+  const normalizedPayDay = Number(payDay);
+  if (
+    !Number.isInteger(normalizedPayDay) ||
+    normalizedPayDay < 1 ||
+    normalizedPayDay > 31
+  ) {
+    return false;
+  }
+  const parts = String(startDate).trim().split("-");
+  if (parts.length < 3) {
+    return false;
+  }
+  const startDay = Number.parseInt(parts[2], 10);
+  if (Number.isNaN(startDay)) {
+    return false;
+  }
+  return normalizedPayDay !== startDay;
+}
+
+/**
+ * 推导推荐计息日基准：
+ * - 当周期付息且自定义固定付息日与起存日“日”不同时，国内商业银行大额/特色存单通行按实际天数 (Actual/360 = 3) 计付；
+ * - 其余对日场景按币种惯例推导。
+ */
+export function resolveRecommendedDayCountType(params: {
+  currencyCode?: string | null;
+  interestType?: number | null;
+  startDate?: string | null;
+  payDay?: number | null;
+}): 1 | 2 | 3 {
+  if (
+    isHeterogeneousDepositPayDay(
+      params.interestType,
+      params.startDate,
+      params.payDay
+    )
+  ) {
+    return 3;
+  }
+  return defaultDayCountByCurrency(params.currencyCode);
+}
+
 export const DEPOSIT_STATUS_OPTIONS = [
   { value: 1, label: "存续中", tagType: "primary" as const },
   { value: 2, label: "已到期", tagType: "success" as const },
@@ -171,7 +224,7 @@ export const DEPOSIT_DAY_COUNT_OPTIONS = [
   {
     value: 3,
     label: "Actual/360 (实际天数/360)",
-    desc: "美元/欧元外币定存常用"
+    desc: "美元/欧元外币定存及国内银行异日固定付息存单通用"
   }
 ];
 

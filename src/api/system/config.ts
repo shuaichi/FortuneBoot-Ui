@@ -59,11 +59,38 @@ export interface UpdateConfigRequest {
   configValue: string;
 }
 
+export type AvatarStorageMode = "DATABASE" | "LOCAL_DISK";
+
+export interface AvatarStorageConfigDTO {
+  storageMode: AvatarStorageMode;
+  baseRootDir: string;
+  diskSubDir: string;
+  effectiveDiskDir: string;
+  legacyDiskDir: string;
+  dbAvatarCount: number;
+  diskAvatarCount: number;
+  legacyDiskAvatarCount: number;
+}
+
+export interface AvatarStorageConfigUpdateRequest {
+  storageMode: AvatarStorageMode;
+  diskSubDir?: string;
+}
+
+export interface AvatarStorageMigrateResultDTO {
+  targetMode: AvatarStorageMode;
+  targetLocation: string;
+  scannedCount: number;
+  migratedCount: number;
+  skippedExistingCount: number;
+  failedCount: number;
+}
+
 /** 获取配置列表 */
 export const getConfigListApi = (params?: ConfigQuery) => {
   return http.request<ResponseData<PageDTO<ConfigDTO>>>(
     "get",
-    "/system/configs", // 注意：与addConfig的basePath不同
+    "/system/configs",
     {
       params
     }
@@ -78,7 +105,7 @@ export const getConfigInfoApi = (configId: string) => {
   );
 };
 
-/** 刷新配置缓存 */
+/** 修改参数配置 */
 export const updateConfigApi = (
   configId: number,
   data: UpdateConfigRequest
@@ -119,5 +146,32 @@ export const deleteSystemConfig = (configId: string) => {
   return http.request<ResponseData<void>>(
     "delete",
     `/system/config/${configId}`
+  );
+};
+
+/** 超管专属：获取头像存储策略与各介质存量统计 */
+export const getAvatarStorageConfigApi = () => {
+  return http.request<ResponseData<AvatarStorageConfigDTO>>(
+    "get",
+    "/system/config/avatarStorage"
+  );
+};
+
+/** 超管专属：更新头像存储策略（数据库 BLOB / 容器安全子目录） */
+export const updateAvatarStorageConfigApi = (
+  data: AvatarStorageConfigUpdateRequest
+) => {
+  return http.request<ResponseData<AvatarStorageConfigDTO>>(
+    "put",
+    "/system/config/avatarStorage",
+    { data }
+  );
+};
+
+/** 超管专属：一键将存量头像归集迁移至当前所选存储介质 */
+export const migrateAvatarStorageApi = () => {
+  return http.request<ResponseData<AvatarStorageMigrateResultDTO>>(
+    "post",
+    "/system/config/avatarStorage/migrate"
   );
 };

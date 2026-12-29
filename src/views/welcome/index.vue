@@ -66,13 +66,14 @@
       </el-form>
     </div>
 
-    <!-- KPI 卡片 -->
+    <!-- KPI 卡片（严格对齐移动端 58 色白名单：数字文本使用 foreground，实心圆标使用 solidFill） -->
     <div class="summary-cards">
       <summary-card
         label="本期结余"
         :value="dashboard.period.surplus"
         :icon="Wallet"
-        accent="#409eff"
+        :accent="focusBlueColor"
+        :solid-fill="focusBlueSolidColor"
         :currency="currentCurrency"
         :show-amount="isAmountVisible"
       />
@@ -81,6 +82,7 @@
         :value="dashboard.period.income"
         :icon="TrendCharts"
         :accent="incomeColor"
+        :solid-fill="incomeSolidColor"
         :currency="currentCurrency"
         :ring-rate="dashboard.ringIncomeRate"
         :show-amount="isAmountVisible"
@@ -90,6 +92,7 @@
         :value="dashboard.period.expense"
         :icon="Money"
         :accent="expenseColor"
+        :solid-fill="expenseSolidColor"
         :currency="currentCurrency"
         :ring-rate="dashboard.ringExpenseRate"
         :show-amount="isAmountVisible"
@@ -98,19 +101,21 @@
         label="净资产"
         :value="dashboard.netAssets"
         :icon="Coin"
-        accent="#e6a23c"
+        :accent="amberColor"
+        :solid-fill="amberSolidColor"
         :currency="currentCurrency"
         :show-amount="isAmountVisible"
       />
     </div>
 
-    <!-- 辅助指标 -->
+    <!-- 辅助指标（石板灰语义变量：#475569 / #A1A1AA） -->
     <div class="metric-cards">
       <summary-card
         label="日均支出"
         :value="dashboard.avgDailyExpense"
         :icon="Histogram"
-        accent="#909399"
+        :accent="slateColor"
+        :solid-fill="slateSolidColor"
         :currency="currentCurrency"
         :show-amount="isAmountVisible"
       />
@@ -118,7 +123,8 @@
         label="最大单笔支出"
         :value="dashboard.maxSingleExpense"
         :icon="TopRight"
-        accent="#909399"
+        :accent="slateColor"
+        :solid-fill="slateSolidColor"
         :currency="currentCurrency"
         :show-amount="isAmountVisible"
       />
@@ -126,14 +132,16 @@
         label="待确认账单"
         :value="`${dashboard.unconfirmedCount} 笔`"
         :icon="Warning"
-        accent="#909399"
+        :accent="slateColor"
+        :solid-fill="slateSolidColor"
         plain
       />
       <summary-card
         label="待收回笔数"
         :value="`${dashboard.pendingReceivable} 笔`"
         :icon="Sell"
-        accent="#909399"
+        :accent="slateColor"
+        :solid-fill="slateSolidColor"
         plain
       />
     </div>
@@ -171,8 +179,10 @@
           <TotalAssetsPie
             v-if="searchForm.groupId"
             :group-id="searchForm.groupId"
+            :currency="currentCurrency"
             :show-amount="isAmountVisible"
           />
+          <el-empty v-else description="暂无资产账户" />
         </div>
       </el-card>
 
@@ -257,8 +267,6 @@ import {
 } from "@/api/fortune/group";
 import { type BookVo, getEnableBookList } from "@/api/fortune/book";
 import { message } from "@/utils/message";
-
-const { incomeColor, expenseColor } = useFinanceColor();
 import {
   DataAnalysis,
   Wallet,
@@ -273,6 +281,19 @@ import {
   View,
   Hide
 } from "@element-plus/icons-vue";
+
+const {
+  incomeColor,
+  expenseColor,
+  incomeSolidColor,
+  expenseSolidColor,
+  focusBlueColor,
+  focusBlueSolidColor,
+  amberColor,
+  amberSolidColor,
+  slateColor,
+  slateSolidColor
+} = useFinanceColor();
 
 defineOptions({
   name: "Welcome"
@@ -355,7 +376,7 @@ async function loadDashboard() {
     dashboard.value = dashboardRes.data;
     compareData.value = compareRes.data || [];
     rankData.value = rankRes.data || [];
-  } catch (error) {
+  } catch {
     if (requestId === dashboardRequestId) {
       message("加载数据失败，请稍后重试", { type: "error" });
     }
@@ -410,7 +431,7 @@ onMounted(async () => {
     searchForm.groupId = defaultGroupId.data || groupOptions.value[0].groupId;
     await loadBooks(searchForm.groupId);
     await loadDashboard();
-  } catch (error) {
+  } catch {
     isAmountVisible.value = false;
     message("初始化失败，请刷新页面重试", { type: "error" });
     loading.value = false;
@@ -440,7 +461,7 @@ watch(
 
     try {
       await loadBooks(newGroupId);
-    } catch (error) {
+    } catch {
       message("加载账本失败，请稍后重试", { type: "error" });
       loading.value = false;
     }
@@ -486,7 +507,7 @@ watch(
   gap: 16px;
   min-height: 100vh;
   padding: 16px;
-  background-color: #f5f7fa;
+  background-color: var(--el-bg-color-page);
 }
 
 .filter-container {
@@ -494,7 +515,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  background-color: #fff;
+  background-color: var(--el-bg-color);
   border-radius: 8px;
   box-shadow: 0 2px 12px 0 rgb(0 0 0 / 5%);
 
@@ -504,11 +525,11 @@ watch(
     align-items: center;
     font-size: 18px;
     font-weight: 600;
-    color: #303133;
+    color: var(--el-text-color-primary);
 
     .el-icon {
       font-size: 20px;
-      color: #409eff;
+      color: var(--fortune-focus-blue);
     }
   }
 
@@ -565,7 +586,7 @@ watch(
       font-weight: 600;
 
       .el-icon {
-        color: #409eff;
+        color: var(--fortune-focus-blue);
       }
     }
   }
@@ -605,13 +626,13 @@ watch(
         height: 22px;
         margin-right: 12px;
         font-size: 12px;
-        color: #909399;
+        color: var(--fortune-slate-color);
         background-color: var(--el-fill-color-light);
         border-radius: 50%;
 
         &.is-top {
           color: #fff;
-          background-color: #409eff;
+          background-color: var(--fortune-focus-blue-solid);
         }
       }
 

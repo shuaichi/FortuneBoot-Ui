@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import Search from "./search/index.vue";
 import Notice from "./notice/index.vue";
 import mixNav from "./sidebar/mixNav.vue";
 import { useNav } from "@/layout/hooks/useNav";
 import Breadcrumb from "./sidebar/breadCrumb.vue";
 import topCollapse from "./sidebar/topCollapse.vue";
+import ConnectAppDialog from "@/components/ReConnectAppDialog/index.vue";
+import UserLine from "@iconify-icons/ri/user-3-line";
+import SmartphoneLine from "@iconify-icons/ri/smartphone-line";
 import LogoutCircleRLine from "@iconify-icons/ri/logout-circle-r-line";
 import Setting from "@iconify-icons/ri/settings-3-line";
+
+const connectAppVisible = ref(false);
 
 const {
   layout,
@@ -45,7 +51,7 @@ const {
       <Search />
       <!-- 通知 -->
       <Notice id="header-notice" />
-      <!-- 退出登录 -->
+      <!-- 用户下拉菜单 -->
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover select-none">
           <img :src="userAvatar" :style="avatarsStyle" alt="头像" />
@@ -54,15 +60,14 @@ const {
         <template #dropdown>
           <el-dropdown-menu class="logout">
             <el-dropdown-item @click="userProfile">
-              <IconifyIconOffline
-                :icon="LogoutCircleRLine"
-                style="margin: 5px"
-              />
+              <IconifyIconOffline :icon="UserLine" style="margin: 5px" />
               个人中心
             </el-dropdown-item>
-          </el-dropdown-menu>
-          <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="logout">
+            <el-dropdown-item @click="connectAppVisible = true">
+              <IconifyIconOffline :icon="SmartphoneLine" style="margin: 5px" />
+              连接手机 App
+            </el-dropdown-item>
+            <el-dropdown-item divided @click="logout">
               <IconifyIconOffline
                 :icon="LogoutCircleRLine"
                 style="margin: 5px"
@@ -80,6 +85,8 @@ const {
         <IconifyIconOffline :icon="Setting" />
       </span>
     </div>
+
+    <ConnectAppDialog v-model="connectAppVisible" />
   </div>
 </template>
 
@@ -132,11 +139,11 @@ const {
 }
 
 .logout {
-  max-width: 120px;
+  min-width: 152px;
 
   ::v-deep(.el-dropdown-menu__item) {
     display: inline-flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     min-width: 100%;
   }
 }

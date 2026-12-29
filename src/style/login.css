@@ -1,14 +1,39 @@
+.login-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .wave {
   position: fixed;
   height: 100%;
   left: 0;
   bottom: 0;
-  z-index: -1;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.login-theme-switch {
+  position: fixed;
+  top: 12px;
+  right: 20px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
 }
 
 .login-container {
-  width: 100vw;
-  height: 100vh;
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   grid-gap: 18rem;
@@ -21,8 +46,10 @@
   align-items: center;
 }
 
-.img img {
-  width: 500px;
+.img img,
+.img svg {
+  width: 480px;
+  max-height: 68vh;
 }
 
 .login-box {
@@ -37,14 +64,67 @@
 
 .avatar {
   width: 350px;
-  height: 80px;
+  height: 76px;
 }
 
 .login-form h2 {
   text-transform: uppercase;
-  margin: 15px 0;
+  margin: 12px 0;
   color: #999;
-  font: bold 200% Consolas, Monaco, monospace;
+  font:
+    bold 200% Consolas,
+    Monaco,
+    monospace;
+}
+
+/*
+ * 【工程约束 / 防误报】
+ * 1. 登录页采用 flex 纵向一屏容器（100dvh），主区 flex: 1 弹性居中，底部版权栏 flex-shrink: 0 吸附于首屏底部 14px，
+ *    常规桌面分辨率（>= 640px 高）无需任何滚动即可完整展示版权、ICP 备案与前后端版本号。
+ * 2. 版权栏采用半透明磨砂浅底/暗色玻璃胶囊衬底（backdrop-filter + 高对比边框），彻底消除左侧深蓝 .wave 波浪背景上的黑字/蓝链撞色。
+ */
+.login-footer {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 6px 16px 14px;
+}
+
+.login-footer__pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 18px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #334155;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgb(15 23 42 / 10%);
+  border-radius: 9999px;
+  box-shadow: 0 4px 16px rgb(15 23 42 / 8%);
+}
+
+html.dark .login-footer__pill {
+  color: #cbd5e1;
+  background: rgb(15 23 42 / 84%);
+  border-color: rgb(148 163 184 / 20%);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 45%);
+}
+
+.login-footer__divider {
+  color: #94a3b8;
+}
+
+html.dark .login-footer__divider {
+  color: #64748b;
 }
 
 @media screen and (max-width: 1180px) {
@@ -57,17 +137,18 @@
   }
 
   .login-form h2 {
-    font-size: 2.4rem;
+    font-size: 2.2rem;
     margin: 8px 0;
   }
 
-  .img img {
+  .img img,
+  .img svg {
     width: 360px;
   }
 
   .avatar {
     width: 280px;
-    height: 80px;
+    height: 72px;
   }
 }
 
@@ -86,5 +167,21 @@
 
   .login-box {
     justify-content: center;
+  }
+
+  .login-footer__pill {
+    border-radius: 14px;
+    padding: 8px 14px;
+  }
+}
+
+@media screen and (max-height: 640px) {
+  .login-page {
+    height: auto;
+  }
+
+  .login-container {
+    padding-top: 28px;
+    padding-bottom: 12px;
   }
 }
