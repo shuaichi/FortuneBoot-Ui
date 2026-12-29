@@ -95,17 +95,47 @@ export function toMoneyFixed2(
   return decimal.toFixed(2);
 }
 
-/** 展示金额：千分位 + 两位小数；异常/空值返回“待核对” */
+/**
+ * 展示金额：千分位 + 两位小数；
+ * 【工程约束 / 防误报】默认兜底为 "0.00"，严禁将金额指标框抹成“待核对”遮盖真实财务数值。
+ */
 export function formatOrderAmountText(
   input: string | number | Decimal | null | undefined,
   options: { emptyText?: string } = {}
 ): string {
   const value = toMoneyFixed2(input);
-  if (value == null) return options.emptyText ?? "待核对";
+  if (value == null) return options.emptyText ?? "0.00";
   const [integer, decimal] = value.split(".");
   const sign = integer.startsWith("-") ? "-" : "";
   const digits = sign ? integer.slice(1) : integer;
   return `${sign}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimal}`;
+}
+
+/** 计算结清百分比（0 ~ 100 整数）：(settled + adjusted) / issued */
+export function computeSettlementPercent(params: {
+  issuedAmount?: string | number | null;
+  settledAmount?: string | number | null;
+  adjustedAmount?: string | number | null;
+}): number {
+  const issued = toDecimal(params.issuedAmount) ?? new Decimal(0);
+  if (issued.lte(0)) return 0;
+  const settled = toDecimal(params.settledAmount) ?? new Decimal(0);
+  const adjusted = toDecimal(params.adjustedAmount) ?? new Decimal(0);
+  const completed = Decimal.max(0, settled.plus(adjusted));
+  if (completed.gte(issued)) return 100;
+  return completed.div(issued).mul(100).toDecimalPlaces(0).toNumber();
+}
+
+/** 安全非负差额：max(0, a - b - c) */
+export function computeNonNegativePending(
+  issued?: string | number | null,
+  settled?: string | number | null,
+  adjusted?: string | number | null
+): string {
+  const dIssued = toDecimal(issued) ?? new Decimal(0);
+  const dSettled = toDecimal(settled) ?? new Decimal(0);
+  const dAdjusted = toDecimal(adjusted) ?? new Decimal(0);
+  return Decimal.max(0, dIssued.minus(dSettled).minus(dAdjusted)).toFixed(2);
 }
 
 /** compareTo 语义：a<b 返回-1，相等返回0，a>b 返回1；非法输入返回 null */
@@ -127,7 +157,7 @@ export function isMoneyGreaterThan(
   return compareMoney(a, b) === 1;
 }
 
-/** 分类金额求和（两位小数字符串输出），任意一项非法返回 null */
+/** 金额求和（两位小数字符串输出），任意一项非法返回 null */
 export function sumMoneyList(
   values: Array<string | number | null | undefined>
 ): string | null {

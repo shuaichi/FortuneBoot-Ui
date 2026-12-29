@@ -1,8 +1,12 @@
 /**
- * 单据管理固定契约（C01/C04）前端常量与合法组合矩阵。
- * 命名以服务端契约为准，不允许自改名：
- * 单据：1=费用报销单、2=债权单、3=债务单；
- * 流水：7垫付、8报销到账、9借出、10收回本金、11借入、12归还本金。
+ * 单据管理固定契约（C01/C04）前端常量、合法组合矩阵与全中文语义字典。
+ *
+ * 【工程约束 / 防误报】全平台（Server / Web / App）单据三大类型唯一标准命名：
+ * - 1 = 报销单（我先垫付公款/代买 -> 等公司或他人报销回款）
+ * - 2 = 债权单（别人欠我：借出本金 -> 收回本金/收到利息）
+ * - 3 = 债务单（我欠别人：借入本金 -> 归还本金/支付利息）
+ * 严禁改回其他非标准历史称呼，必须全端唯一使用「报销单」「债权单」「债务单」，
+ * 且债权单与债务单收支方向绝对不可颠倒；界面严禁裸露任何 UPPER_SNAKE_CASE 英文枚举码。
  */
 
 /** 单据类型 */
@@ -17,22 +21,34 @@ export const ORDER_TYPE_OPTIONS: ReadonlyArray<{
   value: OrderType;
   label: string;
 }> = [
-  { value: ORDER_TYPE.EXPENSE_CLAIM, label: "费用报销单" },
+  { value: ORDER_TYPE.EXPENSE_CLAIM, label: "报销单" },
   { value: ORDER_TYPE.LOAN_OUT, label: "债权单" },
   { value: ORDER_TYPE.LOAN_IN, label: "债务单" }
 ];
 
 export const ORDER_TYPE_LABELS: Readonly<Record<OrderType, string>> = {
-  [ORDER_TYPE.EXPENSE_CLAIM]: "费用报销单",
+  [ORDER_TYPE.EXPENSE_CLAIM]: "报销单",
   [ORDER_TYPE.LOAN_OUT]: "债权单",
   [ORDER_TYPE.LOAN_IN]: "债务单"
 };
 
-/** 类型页签顺序固定：债权单、债务单、费用报销单；默认债权单 */
+/** 兼容旧引用：三大单据类型列表 */
 export const ORDER_TYPE_TABS: ReadonlyArray<{
   value: OrderType;
   label: string;
 }> = ORDER_TYPE_OPTIONS;
+
+/** 列表页顶部业务分区筛选 Tab（0 代表全部单据，查询时映射为 undefined） */
+export type OrderFilterTabValue = 0 | OrderType;
+export const ORDER_TYPE_FILTER_TABS: ReadonlyArray<{
+  value: OrderFilterTabValue;
+  label: string;
+}> = [
+  { value: 0, label: "全部单据" },
+  { value: ORDER_TYPE.EXPENSE_CLAIM, label: "报销单" },
+  { value: ORDER_TYPE.LOAN_OUT, label: "债权单" },
+  { value: ORDER_TYPE.LOAN_IN, label: "债务单" }
+];
 
 /** 单据状态：100草稿 / 200进行中 / 1000已归档 */
 export const ORDER_STATUS = {
@@ -41,6 +57,16 @@ export const ORDER_STATUS = {
   ARCHIVED: 1000
 } as const;
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
+
+export const ORDER_STATUS_LABELS: Readonly<Record<number, string>> = {
+  1: "草稿",
+  2: "进行中",
+  3: "待结清",
+  4: "已归档",
+  [ORDER_STATUS.DRAFT]: "草稿",
+  [ORDER_STATUS.ONGOING]: "进行中",
+  [ORDER_STATUS.ARCHIVED]: "已归档"
+};
 
 export const ORDER_STATUS_OPTIONS: ReadonlyArray<{
   value: OrderStatus;
@@ -51,7 +77,7 @@ export const ORDER_STATUS_OPTIONS: ReadonlyArray<{
   { value: ORDER_STATUS.ARCHIVED, label: "已归档" }
 ];
 
-/** 单据组件 */
+/** 单据款项性质（后端字段名 orderComponent） */
 export const ORDER_COMPONENT = {
   PRINCIPAL: "PRINCIPAL",
   INTEREST: "INTEREST",
@@ -61,7 +87,7 @@ export const ORDER_COMPONENT = {
 export type OrderComponent =
   (typeof ORDER_COMPONENT)[keyof typeof ORDER_COMPONENT];
 
-/** 结算状态（只读展示） */
+/** 结算进度状态 */
 export const SETTLEMENT_STATE = {
   EMPTY: "EMPTY",
   UNSETTLED: "UNSETTLED",
@@ -72,7 +98,19 @@ export const SETTLEMENT_STATE = {
 export type SettlementState =
   (typeof SETTLEMENT_STATE)[keyof typeof SETTLEMENT_STATE];
 
-/** 对账状态 */
+export const SETTLEMENT_STATE_LABELS: Readonly<Record<string, string>> = {
+  [SETTLEMENT_STATE.EMPTY]: "尚未记账",
+  [SETTLEMENT_STATE.UNSETTLED]: "待结清",
+  [SETTLEMENT_STATE.PARTIAL]: "部分结清",
+  [SETTLEMENT_STATE.SETTLED]: "已结清",
+  [SETTLEMENT_STATE.REVIEW_REQUIRED]: "待核对",
+  OPEN: "待处理",
+  IN_PROGRESS: "进行中",
+  CLOSED: "已归档",
+  RECONCILED: "已核对"
+};
+
+/** 核对状态 */
 export const RECONCILIATION_STATUS = {
   READY: "READY",
   REVIEW_REQUIRED: "REVIEW_REQUIRED"
@@ -80,7 +118,62 @@ export const RECONCILIATION_STATUS = {
 export type ReconciliationStatus =
   (typeof RECONCILIATION_STATUS)[keyof typeof RECONCILIATION_STATUS];
 
-/** 详情主按钮动作 */
+export const RECONCILIATION_STATUS_LABELS: Readonly<Record<string, string>> = {
+  [RECONCILIATION_STATUS.READY]: "已核对",
+  [RECONCILIATION_STATUS.REVIEW_REQUIRED]: "待核对"
+};
+
+/** 历史单据核对问题代码中文映射（覆盖后端 FinanceOrderReconciliationIssueEnum 全量枚举） */
+export const RECONCILIATION_ISSUE_LABELS: Readonly<Record<string, string>> = {
+  BACKFILL_FAILED: "历史金额回填未完成",
+  UNKNOWN_ORDER_TYPE: "单据类型待识别",
+  UNKNOWN_STATUS: "历史单据状态待识别",
+  CROSS_BOOK: "存在跨账本关联流水",
+  UNKNOWN_LEDGER_VERSION: "历史流水账本版本待确认",
+  UNKNOWN_COMPONENT: "流水款项性质待确认",
+  UNKNOWN_BILL_TYPE: "流水收支类型待识别",
+  AMOUNT_INVALID: "流水金额异常",
+  TRADE_TIME_MISSING: "流水缺少交易时间",
+  TRANSFER_ACCOUNT_INVALID: "转账关联账户异常",
+  ACCOUNT_MISSING: "现金流水缺少关联账户",
+  CURRENCY_MISMATCH: "流水账户币种与单据不一致",
+  CLAIM_LEGACY_TYPE_UNKNOWN: "历史报销流水类型待人工确认",
+  LEGACY_LOAN_ISOLATED: "历史借贷流水需核对账户余额影响",
+  CALCULATION_INVALID: "单据汇总金额待重新核对",
+  CLOSED_NOT_SETTLED: "已归档单据仍存在未结清余额",
+  ENTRY_AFTER_CLOSE: "单据归档时间后仍有关联流水",
+  ORPHAN_ORDER: "关联单据不存在（历史孤立流水）"
+};
+
+/** 审计动作中文映射（覆盖后端 FinanceOrderAuditActionEnum 与分录动作全量枚举） */
+export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
+  CREATE: "创建单据",
+  MODIFY: "修改单据信息",
+  USING: "启用单据",
+  INCLUDE: "设为计入统计",
+  EXCLUDE: "设为不计入统计",
+  CLOSE: "归档单据",
+  REOPEN: "重开单据",
+  REMOVE: "删除空单据",
+  RECONCILE: "系统自动核对",
+  RECONCILE_CONFIRM: "人工确认核对",
+  ADD: "新增关联流水",
+  ADD_ENTRY: "新增关联流水",
+  ENTRY_ADD: "新增关联流水",
+  MODIFY_ENTRY: "修改关联流水",
+  ENTRY_MODIFY: "修改关联流水",
+  CONFIRM: "确认关联流水",
+  ENTRY_CONFIRM: "确认关联流水",
+  UNCONFIRM: "取消确认流水",
+  ENTRY_UNCONFIRM: "取消确认流水",
+  VOID: "作废关联流水",
+  ENTRY_VOID: "作废关联流水",
+  RESTORE: "恢复作废流水",
+  ENTRY_RESTORE: "恢复作废流水",
+  BACKFILL: "历史安全回填"
+};
+
+/** 详情与列表记账动作 */
 export const ENTRY_ACTION = {
   ADVANCE: "ADVANCE",
   REIMBURSE: "REIMBURSE",
@@ -95,51 +188,103 @@ export const ENTRY_ACTION = {
 } as const;
 export type EntryAction = (typeof ENTRY_ACTION)[keyof typeof ENTRY_ACTION];
 
-/** C10：单据类型相关文案与主动作映射 */
+/** 单据类型大白话指标文案、适用场景与双向快捷记账映射 */
 export const ORDER_TYPE_META: Readonly<
   Record<
     OrderType,
     {
+      label: string;
+      scenarioHint: string;
       pendingLabel: string;
       issuedLabel: string;
       settledLabel: string;
+      extraKpiLabel: string;
+      progressLabel: string;
       issueAction: EntryAction;
       settleAction: EntryAction;
+      quickIssueLabel: string;
+      quickSettleLabel: string;
       writeOffText: string;
       writeOffImpact: string;
+      tagType: "primary" | "success" | "warning";
     }
   >
 > = {
   [ORDER_TYPE.EXPENSE_CLAIM]: {
-    pendingLabel: "待报销",
+    label: "报销单",
+    scenarioHint: "先垫付公款或代他人付款，后续等报销回款",
+    pendingLabel: "待报销金额",
     issuedLabel: "累计垫付",
-    settledLabel: "已到账",
+    settledLabel: "已报销回款",
+    extraKpiLabel: "报销差额/损益",
+    progressLabel: "报销回款进度",
     issueAction: ENTRY_ACTION.ADVANCE,
     settleAction: ENTRY_ACTION.REIMBURSE,
+    quickIssueLabel: "+ 记垫付支出",
+    quickSettleLabel: "+ 记报销回款",
     writeOffText: "转为自付",
-    writeOffImpact: "剩余待报销金额将计入个人支出"
+    writeOffImpact: "剩余待报销金额将转为个人支出核销结清",
+    tagType: "primary"
   },
   [ORDER_TYPE.LOAN_OUT]: {
-    pendingLabel: "待收回",
+    label: "债权单",
+    scenarioHint: "钱借给别人或应收款项（别人欠我），后续收回本息",
+    pendingLabel: "待收回本金",
     issuedLabel: "累计借出",
-    settledLabel: "已收回",
+    settledLabel: "已收回本金",
+    extraKpiLabel: "利息与净收益",
+    progressLabel: "本金回款进度",
     issueAction: ENTRY_ACTION.LOAN_OUT,
     settleAction: ENTRY_ACTION.LOAN_RECOVER,
-    writeOffText: "确认无法收回",
-    writeOffImpact: "剩余待收回金额将确认为损失支出"
+    quickIssueLabel: "+ 记借出本金",
+    quickSettleLabel: "+ 记收回本金",
+    writeOffText: "坏账冲销",
+    writeOffImpact: "剩余待收回本金将确认为坏账损失支出",
+    tagType: "success"
   },
   [ORDER_TYPE.LOAN_IN]: {
-    pendingLabel: "待归还",
+    label: "债务单",
+    scenarioHint: "向别人借入资金或应付款项（我欠别人），后续归还本息",
+    pendingLabel: "待归还本金",
     issuedLabel: "累计借入",
-    settledLabel: "已归还",
+    settledLabel: "已归还本金",
+    extraKpiLabel: "利息与手续费支出",
+    progressLabel: "本金还款进度",
     issueAction: ENTRY_ACTION.LOAN_IN,
     settleAction: ENTRY_ACTION.LOAN_REPAY,
-    writeOffText: "对方免除还款",
-    writeOffImpact: "剩余待归还金额将确认为收入"
+    quickIssueLabel: "+ 记借入本金",
+    quickSettleLabel: "+ 记归还本金",
+    writeOffText: "债务减免",
+    writeOffImpact: "对方免除还款的剩余本金将确认为减免收益",
+    tagType: "warning"
   }
 };
 
-/** 详情主动作到流水类型/组件的固定映射 */
+/** 双向快捷记账按钮元数据 */
+export const QUICK_ENTRY_ACTIONS_BY_TYPE: Readonly<
+  Record<
+    OrderType,
+    {
+      issue: { action: EntryAction; label: string };
+      settle: { action: EntryAction; label: string };
+    }
+  >
+> = {
+  [ORDER_TYPE.EXPENSE_CLAIM]: {
+    issue: { action: ENTRY_ACTION.ADVANCE, label: "+ 记垫付支出" },
+    settle: { action: ENTRY_ACTION.REIMBURSE, label: "+ 记报销回款" }
+  },
+  [ORDER_TYPE.LOAN_OUT]: {
+    issue: { action: ENTRY_ACTION.LOAN_OUT, label: "+ 记借出本金" },
+    settle: { action: ENTRY_ACTION.LOAN_RECOVER, label: "+ 记收回本金" }
+  },
+  [ORDER_TYPE.LOAN_IN]: {
+    issue: { action: ENTRY_ACTION.LOAN_IN, label: "+ 记借入本金" },
+    settle: { action: ENTRY_ACTION.LOAN_REPAY, label: "+ 记归还本金" }
+  }
+};
+
+/** 详情主动作到流水类型/款项性质的固定映射 */
 export const ENTRY_ACTION_META: Readonly<
   Record<
     EntryAction,
@@ -149,52 +294,52 @@ export const ENTRY_ACTION_META: Readonly<
   ADVANCE: {
     billType: 7,
     component: ORDER_COMPONENT.PRINCIPAL,
-    label: "记录垫付"
+    label: "记垫付支出"
   },
   REIMBURSE: {
     billType: 8,
     component: ORDER_COMPONENT.PRINCIPAL,
-    label: "报销到账"
+    label: "记报销回款"
   },
   LOAN_OUT: {
     billType: 9,
     component: ORDER_COMPONENT.PRINCIPAL,
-    label: "记录借出"
+    label: "记借出本金"
   },
   LOAN_RECOVER: {
     billType: 10,
     component: ORDER_COMPONENT.PRINCIPAL,
-    label: "收回本金"
+    label: "记收回本金"
   },
   LOAN_IN: {
     billType: 11,
     component: ORDER_COMPONENT.PRINCIPAL,
-    label: "记录借入"
+    label: "记借入本金"
   },
   LOAN_REPAY: {
     billType: 12,
     component: ORDER_COMPONENT.PRINCIPAL,
-    label: "归还本金"
+    label: "记归还本金"
   },
   INTEREST_IN: {
     billType: 2,
     component: ORDER_COMPONENT.INTEREST,
-    label: "收到利息"
+    label: "记利息收入"
   },
   INTEREST_OUT: {
     billType: 1,
     component: ORDER_COMPONENT.INTEREST,
-    label: "支付利息"
+    label: "记利息支出"
   },
   FEE: {
     billType: 1,
     component: ORDER_COMPONENT.FEE,
-    label: "支付手续费"
+    label: "记手续费"
   },
   WRITE_OFF: {
     billType: 1,
     component: ORDER_COMPONENT.WRITE_OFF,
-    label: "差额结清"
+    label: "差额冲销"
   }
 };
 
@@ -273,11 +418,11 @@ export function isSettleBillType(billType?: number | null): boolean {
 
 /**
  * 现金方向：-1 支出账户可用性（canExpense），+1 收入（canIncome）。
- * 转账/余额调整返回 0，由调用方走原有逻辑。
+ * 转账/余额调整/非现金冲销返回 0。
  */
 export function getCashDirection(
   billType?: number | null,
-  component?: OrderComponent | null
+  component?: OrderComponent | string | null
 ): -1 | 0 | 1 {
   if (component === ORDER_COMPONENT.WRITE_OFF) return 0;
   if (
@@ -339,11 +484,6 @@ const LEGAL_ACTION_MATRIX: ReadonlyArray<{
   { orderTypes: [3], component: "WRITE_OFF", billTypes: [2] }
 ];
 
-/**
- * 校验「单据类型 + 流水类型 + 组件」是否合法。
- * 7-12 的 component 服务端规范化为 PRINCIPAL，这里同样处理：
- * 传入空组件时本金类流水按 PRINCIPAL 判定。
- */
 export function isLegalOrderAction(
   orderType: OrderType | null | undefined,
   billType: number | null | undefined,
@@ -362,7 +502,6 @@ export function isLegalOrderAction(
   );
 }
 
-/** 附属流水（INTEREST/FEE/WRITE_OFF 走 1/2） */
 export function isAccessoryComponent(
   component?: OrderComponent | null
 ): boolean {
@@ -371,4 +510,259 @@ export function isAccessoryComponent(
     component === ORDER_COMPONENT.FEE ||
     component === ORDER_COMPONENT.WRITE_OFF
   );
+}
+
+/**
+ * 关联流水「款项性质」业务化中文标签与色彩映射：
+ * - 显式携带 orderComponent 时，结合单据类型与流水类型映射为精准中文财务词条；
+ * - 历史迁移流水 orderComponent 为空时，按「单据类型 + 资金方向」智能推导并标记 inferred=true，告别满屏 "-"。
+ */
+export interface OrderComponentDisplay {
+  label: string;
+  tagType: "primary" | "success" | "warning" | "info" | "danger";
+  inferred: boolean;
+}
+
+export function resolveOrderComponentDisplay(params: {
+  orderType?: OrderType | number | null;
+  orderComponent?: string | null;
+  billType?: number | null;
+}): OrderComponentDisplay {
+  const { orderType, orderComponent, billType } = params;
+  const normalizedComp = orderComponent?.trim() || "";
+
+  if (normalizedComp === ORDER_COMPONENT.PRINCIPAL) {
+    if (orderType === ORDER_TYPE.EXPENSE_CLAIM) {
+      return billType === ORDER_LINKED_BILL_TYPE.REIMBURSE || billType === 2
+        ? { label: "报销回款", tagType: "success", inferred: false }
+        : { label: "垫付支出", tagType: "warning", inferred: false };
+    }
+    if (orderType === ORDER_TYPE.LOAN_OUT) {
+      return billType === ORDER_LINKED_BILL_TYPE.LOAN_RECOVER || billType === 2
+        ? { label: "收回本金", tagType: "success", inferred: false }
+        : { label: "借出本金", tagType: "primary", inferred: false };
+    }
+    if (orderType === ORDER_TYPE.LOAN_IN) {
+      return billType === ORDER_LINKED_BILL_TYPE.LOAN_REPAY || billType === 1
+        ? { label: "归还本金", tagType: "primary", inferred: false }
+        : { label: "借入本金", tagType: "warning", inferred: false };
+    }
+    const byBillType: Record<
+      number,
+      { label: string; tagType: "primary" | "success" | "warning" }
+    > = {
+      7: { label: "垫付支出", tagType: "warning" },
+      8: { label: "报销回款", tagType: "success" },
+      9: { label: "借出本金", tagType: "primary" },
+      10: { label: "收回本金", tagType: "success" },
+      11: { label: "借入本金", tagType: "warning" },
+      12: { label: "归还本金", tagType: "primary" }
+    };
+    if (billType != null && byBillType[billType]) {
+      return { ...byBillType[billType], inferred: false };
+    }
+    return { label: "本金往来", tagType: "primary", inferred: false };
+  }
+
+  if (normalizedComp === ORDER_COMPONENT.INTEREST) {
+    const isIncome =
+      orderType === ORDER_TYPE.LOAN_OUT ||
+      getCashDirection(billType, normalizedComp) === 1;
+    return isIncome
+      ? { label: "利息收入", tagType: "success", inferred: false }
+      : { label: "利息支出", tagType: "warning", inferred: false };
+  }
+
+  if (normalizedComp === ORDER_COMPONENT.FEE) {
+    return { label: "手续费", tagType: "info", inferred: false };
+  }
+
+  if (normalizedComp === ORDER_COMPONENT.WRITE_OFF) {
+    if (orderType === ORDER_TYPE.LOAN_OUT) {
+      return { label: "坏账冲销", tagType: "danger", inferred: false };
+    }
+    if (orderType === ORDER_TYPE.LOAN_IN) {
+      return { label: "债务减免", tagType: "danger", inferred: false };
+    }
+    return { label: "差额冲销", tagType: "danger", inferred: false };
+  }
+
+  // 历史迁移流水 orderComponent 为空或未知：按单据类型 + 资金方向智能推导并标记「默认推导」
+  const dir = getCashDirection(billType, null);
+  if (orderType === ORDER_TYPE.EXPENSE_CLAIM) {
+    return dir === 1
+      ? { label: "报销回款", tagType: "success", inferred: true }
+      : { label: "垫付支出", tagType: "warning", inferred: true };
+  }
+  if (orderType === ORDER_TYPE.LOAN_OUT) {
+    return dir === 1
+      ? { label: "收回款项", tagType: "success", inferred: true }
+      : { label: "借出款项", tagType: "primary", inferred: true };
+  }
+  if (orderType === ORDER_TYPE.LOAN_IN) {
+    return dir === -1
+      ? { label: "归还款项", tagType: "primary", inferred: true }
+      : { label: "借入款项", tagType: "warning", inferred: true };
+  }
+  if (dir === 1) {
+    return { label: "回款流入", tagType: "success", inferred: true };
+  }
+  if (dir === -1) {
+    return { label: "支出流出", tagType: "warning", inferred: true };
+  }
+  return { label: "历史关联款项", tagType: "info", inferred: true };
+}
+
+/** 消除任意文本中裸露的 UPPER_SNAKE_CASE 英文枚举码 */
+const ALL_ENUM_CODE_LABELS: Readonly<Record<string, string>> = {
+  ...RECONCILIATION_STATUS_LABELS,
+  ...SETTLEMENT_STATE_LABELS,
+  ...RECONCILIATION_ISSUE_LABELS,
+  ...AUDIT_ACTION_LABELS,
+  PRINCIPAL: "本金",
+  INTEREST: "利息",
+  FEE: "手续费",
+  WRITE_OFF: "差额冲销",
+  EXPENSE_CLAIM: "报销单",
+  LOAN_OUT: "债权单",
+  LOAN_IN: "债务单",
+  ACTIVE: "有效",
+  VOIDED: "已作废"
+};
+
+export function sanitizeRawEnumLeak(
+  text: string | null | undefined,
+  fallback = "-"
+): string {
+  if (!text || !text.trim()) return fallback;
+  const trimmed = text.trim();
+  if (ALL_ENUM_CODE_LABELS[trimmed]) {
+    return ALL_ENUM_CODE_LABELS[trimmed];
+  }
+  return trimmed.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, token => {
+    return ALL_ENUM_CODE_LABELS[token] ?? "待人工核对项";
+  });
+}
+
+export function translateReconciliationIssue(code?: string | null): string {
+  if (!code) return "历史账目待核对";
+  const key = code.trim();
+  return (
+    RECONCILIATION_ISSUE_LABELS[key] ??
+    ALL_ENUM_CODE_LABELS[key] ??
+    "历史账目待人工核对"
+  );
+}
+
+export function translateAuditAction(action?: string | null): string {
+  if (!action) return "记录变更";
+  const key = action.trim();
+  return (
+    AUDIT_ACTION_LABELS[key] ??
+    ALL_ENUM_CODE_LABELS[key] ??
+    sanitizeRawEnumLeak(key, "单据变更")
+  );
+}
+
+export function translateOrderTypeLabel(
+  type?: number | null,
+  fallbackDesc?: string | null
+): string {
+  if (type === ORDER_TYPE.EXPENSE_CLAIM) return "报销单";
+  if (type === ORDER_TYPE.LOAN_OUT) return "债权单";
+  if (type === ORDER_TYPE.LOAN_IN) return "债务单";
+  if (fallbackDesc && fallbackDesc.includes("报销")) return "报销单";
+  return sanitizeRawEnumLeak(fallbackDesc, "单据");
+}
+
+export function translateReadOnlyReason(
+  readOnlyReason?: string | null,
+  reconciliationNote?: string | null
+): string {
+  const raw = readOnlyReason?.trim() || "";
+  if (!raw || raw === RECONCILIATION_STATUS.REVIEW_REQUIRED) {
+    const noteText = reconciliationNote?.trim()
+      ? `（原因：${sanitizeRawEnumLeak(reconciliationNote)}）`
+      : "";
+    return `该单据存在待核对的关联流水或历史迁移账目${noteText}，请核对下方流水明细后点击「一键确认核对」解除只读保护。`;
+  }
+  return sanitizeRawEnumLeak(raw, "当前单据处于只读状态");
+}
+
+const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
+  orderId: "单据编号",
+  bookId: "账本编号",
+  billId: "流水编号",
+  title: "标题",
+  type: "单据类型",
+  status: "单据状态",
+  counterpartyId: "交易对象ID",
+  counterpartyName: "交易对象",
+  currencyCode: "币种",
+  dueDate: "到期日",
+  submitTime: "提交时间",
+  closeTime: "归档时间",
+  remark: "备注",
+  version: "版本号",
+  reconciliationStatus: "核对状态",
+  reconciliationNote: "核对说明",
+  outAmount: "流出总额",
+  inAmount: "流入总额",
+  issuedAmount: "累计发生",
+  settledAmount: "已结清",
+  adjustedAmount: "差额冲销",
+  pendingAmount: "待结清",
+  amount: "金额",
+  billType: "流水类型",
+  orderComponent: "款项性质",
+  accountId: "账户编号",
+  accountName: "账户",
+  tradeTime: "交易时间",
+  confirm: "已确认",
+  include: "计入统计",
+  recycleBin: "已作废"
+};
+
+function formatAuditFieldValue(key: string, val: unknown): string {
+  if (val == null || val === "") return "空";
+  if (typeof val === "boolean") return val ? "是" : "否";
+  if (key === "type" && typeof val === "number") {
+    return ORDER_TYPE_LABELS[val as OrderType] ?? String(val);
+  }
+  if (key === "status" && typeof val === "number") {
+    return ORDER_STATUS_LABELS[val] ?? String(val);
+  }
+  if (key === "billType" && typeof val === "number") {
+    return BILL_TYPE_LABELS[val] ?? String(val);
+  }
+  if (typeof val === "string") {
+    return sanitizeRawEnumLeak(val, "空");
+  }
+  if (typeof val === "object") {
+    return sanitizeRawEnumLeak(JSON.stringify(val), "-");
+  }
+  return String(val);
+}
+
+/** 将审计快照 JSON 格式化为中文可读摘要，杜绝直接倾倒原始英文枚举键值 */
+export function formatAuditSnapshotText(rawJson?: string | null): string {
+  if (!rawJson || !rawJson.trim()) return "-";
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return sanitizeRawEnumLeak(rawJson, "-");
+    }
+    const entries = Object.entries(parsed as Record<string, unknown>).filter(
+      ([, v]) => v !== null && v !== undefined && v !== ""
+    );
+    if (entries.length === 0) return "-";
+    return entries
+      .map(([k, v]) => {
+        const label = AUDIT_FIELD_LABELS[k] ?? k;
+        return `${label}：${formatAuditFieldValue(k, v)}`;
+      })
+      .join("；");
+  } catch {
+    return sanitizeRawEnumLeak(rawJson, "-");
+  }
 }

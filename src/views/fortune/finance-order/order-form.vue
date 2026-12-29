@@ -24,6 +24,9 @@
                 :value="item.value"
               />
             </el-select>
+            <div class="type-scenario-tip">
+              {{ currentScenarioHint }}
+            </div>
           </el-form-item>
         </re-col>
         <re-col :value="12">
@@ -35,23 +38,23 @@
 
       <el-row :gutter="24">
         <re-col :value="12">
-          <el-form-item prop="counterpartyName" label="对象">
+          <el-form-item prop="counterpartyName" label="交易对象">
             <el-input
               v-model="formData.counterpartyName"
               :disabled="counterpartyLocked"
               maxlength="64"
-              placeholder="请输入交易对象"
+              placeholder="如：公司财务、张三、某某银行"
             />
           </el-form-item>
         </re-col>
         <re-col :value="12">
-          <el-form-item prop="dueDate" label="日期">
+          <el-form-item prop="dueDate" label="预计到期日">
             <el-date-picker
               v-model="formData.dueDate"
               type="date"
               value-format="YYYY-MM-DD"
               style="width: 100%"
-              placeholder="选择日期"
+              placeholder="选填，到期未结清将提醒"
             />
           </el-form-item>
         </re-col>
@@ -59,12 +62,12 @@
 
       <el-row :gutter="24">
         <re-col :value="24">
-          <el-form-item prop="title" label="标题">
+          <el-form-item prop="title" label="单据标题">
             <el-input
               v-model="formData.title"
               maxlength="50"
               show-word-limit
-              placeholder="请输入标题"
+              placeholder="请输入单据标题"
             />
           </el-form-item>
         </re-col>
@@ -79,7 +82,7 @@
               :rows="3"
               maxlength="512"
               show-word-limit
-              placeholder="请输入备注"
+              placeholder="请输入备注说明（选填）"
             />
           </el-form-item>
         </re-col>
@@ -87,18 +90,23 @@
     </el-form>
 
     <template #footer>
-      <div class="dialog-footer">
-        <el-button @click="close">取消</el-button>
-        <el-button :loading="loading" @click="handleConfirm('draft')">
+      <div class="dialog-footer flex items-center justify-end gap-2">
+        <el-button class="!ml-0" @click="close">取消</el-button>
+        <el-button
+          class="!ml-0"
+          :loading="loading"
+          @click="handleConfirm('draft')"
+        >
           {{ mode === "add" ? "保存草稿" : "保存" }}
         </el-button>
         <el-button
           v-if="mode === 'add'"
           type="primary"
+          class="!ml-0"
           :loading="loading"
           @click="handleContinue"
         >
-          下一步，记一笔
+          下一步，记首笔流水
         </el-button>
       </div>
     </template>
@@ -177,11 +185,11 @@ const formData = reactive<OrderFormData>({
 const rules: FormRules = {
   type: [{ required: true, message: "请选择单据类型" }],
   counterpartyName: [
-    { required: true, message: "请输入对象", trigger: "blur" },
-    { max: 64, message: "对象不能超过64个字符", trigger: "blur" }
+    { required: true, message: "请输入交易对象", trigger: "blur" },
+    { max: 64, message: "交易对象不能超过64个字符", trigger: "blur" }
   ],
   title: [
-    { required: true, message: "请输入标题", trigger: "blur" },
+    { required: true, message: "请输入单据标题", trigger: "blur" },
     { max: 50, message: "标题不能超过50个字符", trigger: "blur" }
   ],
   remark: [{ max: 512, message: "备注不能超过512个字符", trigger: "blur" }]
@@ -196,12 +204,15 @@ const bookName = computed(
     bookOptions.value.find(item => item.bookId === props.bookId)?.bookName ??
     String(props.bookId)
 );
+const currentScenarioHint = computed(
+  () => ORDER_TYPE_META[formData.type]?.scenarioHint ?? ""
+);
 const defaultTitle = computed(() => {
   if (!formData.counterpartyName) return "";
   const suffix = {
-    [ORDER_TYPE.EXPENSE_CLAIM]: "报销",
-    [ORDER_TYPE.LOAN_OUT]: "借款",
-    [ORDER_TYPE.LOAN_IN]: "借入"
+    [ORDER_TYPE.EXPENSE_CLAIM]: "报销单",
+    [ORDER_TYPE.LOAN_OUT]: "债权单",
+    [ORDER_TYPE.LOAN_IN]: "债务单"
   }[formData.type];
   return `${formData.counterpartyName} · ${suffix}`;
 });
@@ -377,9 +388,10 @@ defineExpose({
 </script>
 
 <style scoped>
-.dialog-footer {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+.type-scenario-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
 }
 </style>

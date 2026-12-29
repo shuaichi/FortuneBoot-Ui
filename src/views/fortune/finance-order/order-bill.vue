@@ -9,15 +9,30 @@
       class="entry-table"
       @row-click="handleRowClick"
     >
-      <el-table-column label="标题" prop="title" min-width="140" />
-      <el-table-column label="类型" width="110">
+      <el-table-column label="标题" prop="title" min-width="140">
         <template #default="{ row }">
-          <span :class="directionClass(row)">{{ billTypeLabel(row) }}</span>
+          {{ row.title || billTypeLabel(row) }}
         </template>
       </el-table-column>
-      <el-table-column label="组件" width="90">
+      <el-table-column label="款项性质" width="150">
         <template #default="{ row }">
-          {{ componentLabel(row.orderComponent) }}
+          <div class="flex items-center gap-1">
+            <el-tag
+              size="small"
+              :type="componentDisplay(row).tagType"
+              effect="light"
+            >
+              {{ componentDisplay(row).label }}
+            </el-tag>
+            <span v-if="componentDisplay(row).inferred" class="inferred-badge">
+              默认推导
+            </span>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column label="收支动作" width="100">
+        <template #default="{ row }">
+          <span :class="directionClass(row)">{{ billTypeLabel(row) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="金额" width="130" align="right">
@@ -29,69 +44,81 @@
       </el-table-column>
       <el-table-column label="账户" min-width="120">
         <template #default="{ row }">
-          {{ row.accountName || "非现金" }}
+          {{ row.accountName || "非现金冲销" }}
         </template>
       </el-table-column>
       <el-table-column label="交易时间" prop="tradeTime" width="170" />
-      <el-table-column label="状态" width="90">
+      <el-table-column label="确认状态" width="96">
         <template #default="{ row }">
-          <el-tag :type="row.recycleBin ? 'info' : 'success'" size="small">
+          <el-tag
+            :type="
+              row.recycleBin ? 'info' : row.confirm ? 'success' : 'warning'
+            "
+            size="small"
+          >
             {{ row.recycleBin ? "已作废" : row.confirm ? "已确认" : "待确认" }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="附件" width="70">
+      <el-table-column label="附件" width="66">
         <template #default="{ row }">
           {{ row.hasFile ? "有" : "-" }}
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="170" fixed="right">
+      <el-table-column label="操作" width="185" fixed="right">
         <template #default="{ row }">
-          <el-button
-            v-if="can(row, 'EDIT')"
-            link
-            type="primary"
-            size="small"
-            @click.stop="emit('edit', row)"
-          >
-            编辑
-          </el-button>
-          <el-button
-            v-if="can(row, 'CONFIRM')"
-            link
-            type="primary"
-            size="small"
-            @click.stop="handleAction(row, 'confirm')"
-          >
-            确认
-          </el-button>
-          <el-button
-            v-if="can(row, 'UNCONFIRM')"
-            link
-            type="warning"
-            size="small"
-            @click.stop="handleAction(row, 'unconfirm')"
-          >
-            取消确认
-          </el-button>
-          <el-button
-            v-if="can(row, 'VOID')"
-            link
-            type="danger"
-            size="small"
-            @click.stop="handleAction(row, 'void')"
-          >
-            作废
-          </el-button>
-          <el-button
-            v-if="can(row, 'RESTORE')"
-            link
-            type="success"
-            size="small"
-            @click.stop="handleAction(row, 'restore')"
-          >
-            恢复
-          </el-button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <el-button
+              v-if="can(row, 'EDIT')"
+              link
+              type="primary"
+              size="small"
+              class="!ml-0"
+              @click.stop="emit('edit', row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              v-if="can(row, 'CONFIRM')"
+              link
+              type="primary"
+              size="small"
+              class="!ml-0"
+              @click.stop="handleAction(row, 'confirm')"
+            >
+              确认
+            </el-button>
+            <el-button
+              v-if="can(row, 'UNCONFIRM')"
+              link
+              type="warning"
+              size="small"
+              class="!ml-0"
+              @click.stop="handleAction(row, 'unconfirm')"
+            >
+              取消确认
+            </el-button>
+            <el-button
+              v-if="can(row, 'VOID')"
+              link
+              type="danger"
+              size="small"
+              class="!ml-0"
+              @click.stop="handleAction(row, 'void')"
+            >
+              作废
+            </el-button>
+            <el-button
+              v-if="can(row, 'RESTORE')"
+              link
+              type="success"
+              size="small"
+              class="!ml-0"
+              @click.stop="handleAction(row, 'restore')"
+            >
+              恢复
+            </el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -121,7 +148,9 @@ import { message } from "@/utils/message";
 import {
   BILL_TYPE_LABELS,
   getCashDirection,
-  ORDER_COMPONENT
+  ORDER_COMPONENT,
+  resolveOrderComponentDisplay,
+  type OrderType
 } from "./utils/order-contract";
 import { formatOrderAmountText } from "./utils/order-money";
 
@@ -129,10 +158,12 @@ const props = withDefaults(
   defineProps<{
     bookId: OrderIdLike;
     orderId: OrderIdLike;
+    orderType?: OrderType | number | null;
     expectedVersion?: OrderIdLike;
     entryStatus?: "ACTIVE" | "VOIDED" | "ALL";
   }>(),
   {
+    orderType: null,
     expectedVersion: 0,
     entryStatus: "ACTIVE"
   }
@@ -165,19 +196,15 @@ function createRequestId(): string {
 }
 
 function billTypeLabel(row: FinanceOrderEntryVo) {
-  return BILL_TYPE_LABELS[row.billType] ?? `未知类型(${row.billType})`;
+  return BILL_TYPE_LABELS[row.billType] ?? `其他流水(${row.billType})`;
 }
 
-function componentLabel(component?: string | null) {
-  if (!component) return "-";
-  return (
-    {
-      [ORDER_COMPONENT.PRINCIPAL]: "本金",
-      [ORDER_COMPONENT.INTEREST]: "利息",
-      [ORDER_COMPONENT.FEE]: "手续费",
-      [ORDER_COMPONENT.WRITE_OFF]: "差额"
-    }[component] ?? component
-  );
+function componentDisplay(row: FinanceOrderEntryVo) {
+  return resolveOrderComponentDisplay({
+    orderType: props.orderType,
+    orderComponent: row.orderComponent,
+    billType: row.billType
+  });
 }
 
 function directionClass(row: FinanceOrderEntryVo) {
@@ -188,7 +215,7 @@ function directionClass(row: FinanceOrderEntryVo) {
 }
 
 function formatAmount(value: string | null | undefined) {
-  return formatOrderAmountText(value, { emptyText: "-" });
+  return formatOrderAmountText(value, { emptyText: "0.00" });
 }
 
 function can(row: FinanceOrderEntryVo, action: string) {
@@ -230,7 +257,7 @@ async function confirmVoid(row: FinanceOrderEntryVo) {
   const nonCash = row.orderComponent === ORDER_COMPONENT.WRITE_OFF;
   const amountText = formatAmount(row.amount);
   const text = nonCash
-    ? `确认作废这笔非现金差额流水？金额 ${amountText}，不会改变账户余额。`
+    ? `确认作废这笔非现金差额冲销流水？金额 ${amountText}，不会改变账户余额。`
     : `确认作废这笔流水？将回滚 ${amountText} ${row.currencyCode ?? ""} 的账户余额。`;
   await ElMessageBox.confirm(text, "作废流水", { type: "warning" });
 }
@@ -277,6 +304,14 @@ watch(
 );
 
 onMounted(loadEntries);
+
+defineExpose({
+  rows,
+  loading,
+  pagination,
+  componentDisplay,
+  loadEntries
+});
 </script>
 
 <style scoped lang="scss">
@@ -288,6 +323,14 @@ onMounted(loadEntries);
 
 .entry-table {
   cursor: pointer;
+}
+
+.inferred-badge {
+  padding: 1px 5px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color);
+  border-radius: 4px;
 }
 
 .order-bill-pagination {

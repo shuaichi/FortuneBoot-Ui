@@ -1,6 +1,10 @@
 <template>
   <div class="finance-order-page">
-    <order-summary :summary="summary" />
+    <order-summary
+      :summary="summary"
+      :active-type="searchForm.type ?? null"
+      @select-type="type => handleTypeChange(type)"
+    />
 
     <el-card shadow="never" class="filter-card">
       <el-form :inline="true" :model="searchForm" class="filter-form">
@@ -24,6 +28,7 @@
             v-model="searchForm.bookId"
             filterable
             class="filter-select"
+            @change="() => handleSearch()"
           >
             <el-option
               v-for="item in bookOptions"
@@ -38,7 +43,7 @@
             v-model="searchForm.keyword"
             clearable
             class="keyword-input"
-            placeholder="搜索标题或对象"
+            placeholder="搜索标题或交易对象"
             @keyup.enter="handleSearch"
           />
         </el-form-item>
@@ -46,22 +51,30 @@
           <el-switch v-model="searchForm.overdueOnly" @change="handleSearch" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleSearch">
-            搜索
-          </el-button>
-          <el-button @click="resetFilters">重置</el-button>
+          <div class="flex items-center gap-2">
+            <el-button
+              type="primary"
+              class="!ml-0"
+              :loading="loading"
+              @click="handleSearch"
+            >
+              搜索
+            </el-button>
+            <el-button class="!ml-0" @click="resetFilters">重置</el-button>
+          </div>
         </el-form-item>
       </el-form>
 
       <div class="type-status-row">
         <el-radio-group
-          v-model="searchForm.type"
+          :model-value="activeTypeTab"
           size="large"
-          @change="handleTypeChange"
+          @change="val => handleTypeChange(val as any)"
         >
           <el-radio-button
-            v-for="item in ORDER_TYPE_TABS"
+            v-for="item in ORDER_TYPE_FILTER_TABS"
             :key="item.value"
+            :value="item.value"
             :label="item.value"
           >
             {{ item.label }}
@@ -75,6 +88,7 @@
           <el-radio-button
             v-for="item in ORDER_STATUS_OPTIONS"
             :key="item.value"
+            :value="item.value"
             :label="item.value"
           >
             {{ item.label }}
@@ -86,13 +100,16 @@
     <el-card shadow="never" class="table-card">
       <PureTableBar :columns="columns" @refresh="handleSearch">
         <template #buttons>
-          <el-button
-            v-if="canCreateOrder"
-            type="primary"
-            @click="openCreateForm"
-          >
-            新建单据
-          </el-button>
+          <div class="flex items-center gap-2">
+            <el-button
+              v-if="canCreateOrder"
+              type="primary"
+              class="!ml-0"
+              @click="openCreateForm"
+            >
+              新建单据
+            </el-button>
+          </div>
         </template>
         <template v-slot="{ size, dynamicColumns }">
           <pure-table
@@ -115,32 +132,28 @@
             @page-current-change="handleCurrentChange"
           >
             <template #operation="{ row }">
-              <el-button
-                v-if="hasMoreRowActions(row)"
-                link
-                type="primary"
-                :size="size"
-                @click="openDetail(row)"
-              >
-                查看
-              </el-button>
-              <el-button
-                v-if="primaryRowAction(row)"
-                link
-                type="primary"
-                :size="size"
-                @click="openEntryFromRow(primaryRowAction(row)!, row)"
-              >
-                {{ entryActionLabel(primaryRowAction(row)!) }}
-              </el-button>
-              <el-button
-                link
-                type="primary"
-                :size="size"
-                @click="openDetail(row)"
-              >
-                更多
-              </el-button>
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <el-button
+                  v-for="quickBtn in quickRowEntryButtons(row)"
+                  :key="quickBtn.action"
+                  link
+                  type="primary"
+                  class="!ml-0"
+                  :size="size"
+                  @click="openEntryFromRow(quickBtn.action, row)"
+                >
+                  {{ quickBtn.label }}
+                </el-button>
+                <el-button
+                  link
+                  type="primary"
+                  class="!ml-0"
+                  :size="size"
+                  @click="openDetail(row)"
+                >
+                  详情
+                </el-button>
+              </div>
             </template>
           </pure-table>
         </template>
@@ -154,22 +167,36 @@
           class="mobile-order-card"
           @click="openDetail(row)"
         >
-          <div class="mobile-title">
-            {{ row.counterpartyName }} · {{ row.title }}
+          <div class="flex items-center justify-between gap-2">
+            <div class="mobile-title">
+              {{ row.counterpartyName }} · {{ row.title }}
+            </div>
+            <el-tag size="small" :type="typeMeta(row).tagType">
+              {{ typeMeta(row).label }}
+            </el-tag>
           </div>
           <div class="mobile-amount">
             {{ typeMeta(row).pendingLabel }}：{{
-              formatAmount(row.pendingAmount)
+              formatAmount(resolveRowAmounts(row).pendingAmount)
             }}
           </div>
           <div class="mobile-sub">
             {{ typeMeta(row).issuedLabel }}
-            {{ formatAmount(row.issuedAmount) }} /
+            {{ formatAmount(resolveRowAmounts(row).issuedAmount) }} /
             {{ typeMeta(row).settledLabel }}
-            {{ formatAmount(row.settledAmount) }}
+            {{ formatAmount(resolveRowAmounts(row).settledAmount) }}
           </div>
           <div class="mobile-tags">
-            <el-tag size="small">{{ row.statusDesc }}</el-tag>
+            <el-tag size="small">{{
+              sanitizeStatusDesc(row.statusDesc, row.status)
+            }}</el-tag>
+            <el-tag
+              v-if="row.reconciliationStatus === 'REVIEW_REQUIRED'"
+              size="small"
+              type="warning"
+            >
+              待核对
+            </el-tag>
             <el-tag v-if="row.overdue" size="small" type="danger">逾期</el-tag>
             <el-tag
               v-if="row.pendingEntryCount > 0"
@@ -178,6 +205,23 @@
             >
               待确认 {{ row.pendingEntryCount }}
             </el-tag>
+          </div>
+          <div
+            v-if="quickRowEntryButtons(row).length > 0"
+            class="flex flex-wrap items-center gap-2 mt-3"
+            @click.stop
+          >
+            <el-button
+              v-for="quickBtn in quickRowEntryButtons(row)"
+              :key="quickBtn.action"
+              size="small"
+              plain
+              type="primary"
+              class="!ml-0"
+              @click="openEntryFromRow(quickBtn.action, row)"
+            >
+              {{ quickBtn.label }}
+            </el-button>
           </div>
         </div>
         <el-pagination
@@ -193,8 +237,8 @@
     <order-detail-drawer
       ref="detailDrawerRef"
       v-model="detailVisible"
-      :book-id="selectedOrder?.bookId ?? searchForm.bookId"
-      :order-id="selectedOrder?.orderId"
+      :book-id="selectedOrder?.bookId ?? searchForm.bookId ?? 0"
+      :order-id="selectedOrder?.orderId ?? 0"
       :group-id="searchForm.groupId ?? 0"
       @mutated="handleMutated"
       @open-bill="openBillFormForEntry"
@@ -212,7 +256,7 @@
     />
 
     <bill-form
-      v-if="entryFormVisible"
+      v-if="entryFormVisible && entryContext"
       v-model="entryFormVisible"
       :type="billFormMode"
       :row="billFormRow"
@@ -225,8 +269,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, ref } from "vue";
-import { ElButton, ElTag } from "element-plus";
+import { h, ref } from "vue";
+import { ElTag } from "element-plus";
 import PureTable from "@pureadmin/table";
 import { PureTableBar } from "@/components/RePureTableBar";
 import BillForm from "@/views/fortune/bill/bill-form.vue";
@@ -241,10 +285,14 @@ import OrderForm from "./order-form.vue";
 import OrderSummary from "./order-summary.vue";
 import {
   ENTRY_ACTION_META,
+  ORDER_STATUS_LABELS,
   ORDER_STATUS_OPTIONS,
-  ORDER_TYPE,
+  ORDER_TYPE_FILTER_TABS,
   ORDER_TYPE_META,
-  ORDER_TYPE_TABS,
+  RECONCILIATION_STATUS,
+  SETTLEMENT_STATE_LABELS,
+  sanitizeRawEnumLeak,
+  translateOrderTypeLabel,
   type EntryAction,
   type OrderComponent,
   type OrderType
@@ -254,7 +302,11 @@ import {
   emitFinanceOrderMutated,
   useFinanceOrderMutationEvents
 } from "./utils/use-finance-order-refresh";
-import { entryActionLabel, useFinanceOrderList } from "./utils/hook";
+import {
+  entryActionLabel,
+  resolveRowAmounts,
+  useFinanceOrderList
+} from "./utils/hook";
 
 defineOptions({
   name: "FortuneFinanceOrder"
@@ -287,6 +339,7 @@ const {
   groupOptions,
   bookOptions,
   searchForm,
+  activeTypeTab,
   pagination,
   loadPage,
   loadSummary,
@@ -298,50 +351,86 @@ const {
   resetFilters,
   handleSizeChange,
   handleCurrentChange,
-  primaryRowAction,
-  hasMoreRowActions,
+  quickRowEntryButtons,
   visibleRowActions
 } = useFinanceOrderList();
 
+function sanitizeStatusDesc(statusDesc?: string | null, status?: number) {
+  if (status != null && ORDER_STATUS_LABELS[status]) {
+    return ORDER_STATUS_LABELS[status];
+  }
+  return sanitizeRawEnumLeak(statusDesc, "进行中");
+}
+
 const columns: TableColumnList = [
   {
-    label: "对象 / 标题",
+    label: "单据类型",
+    width: 105,
+    cellRenderer: ({ row }) => {
+      const meta = ORDER_TYPE_META[row.type as OrderType];
+      return h(
+        ElTag,
+        { size: "small", type: meta?.tagType ?? "primary", effect: "light" },
+        () => translateOrderTypeLabel(row.type, row.typeDesc)
+      );
+    }
+  },
+  {
+    label: "交易对象 / 标题",
     minWidth: 220,
     align: "left",
     cellRenderer: ({ row }) =>
-      h("div", { class: "order-title-cell" }, [
-        h("div", { class: "order-counterparty" }, row.counterpartyName || "-"),
-        h("div", { class: "order-title" }, row.title)
-      ])
+      h(
+        "div",
+        {
+          class: "order-title-cell cursor-pointer",
+          onClick: () => openDetail(row)
+        },
+        [
+          h(
+            "div",
+            { class: "order-counterparty" },
+            row.counterpartyName || "-"
+          ),
+          h("div", { class: "order-title" }, row.title)
+        ]
+      )
   },
   {
-    label: "待结清",
+    label: "待结清金额",
     prop: "pendingAmount",
-    minWidth: 130,
+    minWidth: 140,
     align: "right",
-    cellRenderer: ({ row }) =>
-      h("strong", { class: "pending-amount" }, formatAmount(row.pendingAmount))
+    cellRenderer: ({ row }) => {
+      const amounts = resolveRowAmounts(row);
+      return h("div", { class: "text-right" }, [
+        h(
+          "strong",
+          { class: "pending-amount" },
+          formatAmount(amounts.pendingAmount)
+        ),
+        h(
+          "div",
+          { class: "text-xs text-[var(--el-text-color-secondary)]" },
+          typeMeta(row).pendingLabel
+        )
+      ]);
+    }
   },
   {
     label: "累计发生",
     prop: "issuedAmount",
-    minWidth: 120,
+    minWidth: 125,
     align: "right",
-    cellRenderer: ({ row }) => formatAmount(row.issuedAmount)
+    cellRenderer: ({ row }) => formatAmount(resolveRowAmounts(row).issuedAmount)
   },
   {
-    label: "已结算",
+    label: "已结清",
     prop: "settledAmount",
-    minWidth: 120,
+    minWidth: 125,
     align: "right",
-    cellRenderer: ({ row }) => formatAmount(row.settledAmount)
-  },
-  {
-    label: "差额结清",
-    prop: "adjustedAmount",
-    minWidth: 110,
-    align: "right",
-    cellRenderer: ({ row }) => formatAmount(row.adjustedAmount)
+    cellRenderer: ({ row }) =>
+      formatAmount(resolveRowAmounts(row).settledAmount)
   },
   {
     label: "到期日",
@@ -350,12 +439,33 @@ const columns: TableColumnList = [
     cellRenderer: ({ row }) => row.dueDate || "-"
   },
   {
-    label: "状态",
+    label: "状态与核对",
     prop: "statusDesc",
-    minWidth: 150,
-    cellRenderer: ({ row }) =>
-      h("div", { class: "status-cell" }, [
-        h(ElTag, { size: "small" }, () => row.statusDesc),
+    minWidth: 170,
+    cellRenderer: ({ row }) => {
+      const isReview =
+        row.reconciliationStatus === RECONCILIATION_STATUS.REVIEW_REQUIRED;
+      const settlementText = row.settlementState
+        ? SETTLEMENT_STATE_LABELS[row.settlementState]
+        : null;
+      return h("div", { class: "status-cell flex-wrap" }, [
+        h(ElTag, { size: "small", type: "info" }, () =>
+          sanitizeStatusDesc(row.statusDesc, row.status)
+        ),
+        isReview
+          ? h(ElTag, { size: "small", type: "warning" }, () => "待核对")
+          : settlementText && settlementText !== "待核对"
+            ? h(
+                ElTag,
+                {
+                  size: "small",
+                  type:
+                    row.settlementState === "SETTLED" ? "success" : "primary",
+                  effect: "plain"
+                },
+                () => settlementText
+              )
+            : null,
         row.overdue
           ? h(ElTag, { size: "small", type: "danger" }, () => "逾期")
           : null,
@@ -363,25 +473,26 @@ const columns: TableColumnList = [
           ? h(
               ElTag,
               { size: "small", type: "warning" },
-              () => `待确认${row.pendingEntryCount}`
+              () => `待确认 ${row.pendingEntryCount}`
             )
           : null
-      ])
+      ]);
+    }
   },
   {
     label: "操作",
     fixed: "right",
-    width: 190,
+    width: 260,
     slot: "operation"
   }
 ];
 
 function typeMeta(row: FinanceOrderDetailVo) {
-  return ORDER_TYPE_META[row.type];
+  return ORDER_TYPE_META[row.type] ?? ORDER_TYPE_META[2];
 }
 
 function formatAmount(value: string | null | undefined) {
-  return formatOrderAmountText(value, { emptyText: "待核对" });
+  return formatOrderAmountText(value, { emptyText: "0.00" });
 }
 
 function openDetail(row: FinanceOrderDetailVo) {
@@ -396,16 +507,15 @@ function openCreateForm() {
 function buildEntryContext(params: {
   order: Pick<
     FinanceOrderDetailVo,
-    "bookId" | "orderId" | "version" | "pendingAmount"
+    "bookId" | "orderId" | "version" | "pendingAmount" | "type"
   >;
   action: EntryAction;
   amount?: string | null;
 }) {
   const meta = ENTRY_ACTION_META[params.action];
   const isSettlement =
-    params.action ===
-      ORDER_TYPE_META[(params.order as FinanceOrderDetailVo).type]
-        ?.settleAction || params.action === "WRITE_OFF";
+    params.action === ORDER_TYPE_META[params.order.type]?.settleAction ||
+    params.action === "WRITE_OFF";
   return {
     contextBookId: params.order.bookId,
     contextOrderId: params.order.orderId,
@@ -423,10 +533,11 @@ function buildEntryContext(params: {
 function openEntryFromRow(action: EntryAction, row: FinanceOrderDetailVo) {
   billFormMode.value = "add";
   billFormRow.value = null;
+  const resolvedPending = resolveRowAmounts(row).pendingAmount;
   entryContext.value = buildEntryContext({
     order: row,
     action,
-    amount: row.pendingAmount
+    amount: resolvedPending
   });
   entryFormVisible.value = true;
 }
@@ -470,7 +581,7 @@ function handleDraftContinue(
 }
 
 function handleMutated(payload?: {
-  bookId: OrderIdLike;
+  bookId?: OrderIdLike;
   orderId?: OrderIdLike | null;
   billId?: OrderIdLike | null;
 }) {
@@ -507,6 +618,7 @@ defineExpose({
   loading,
   summary,
   searchForm,
+  activeTypeTab,
   pagination,
   dataList,
   loadPage,
@@ -516,6 +628,7 @@ defineExpose({
   handleTypeChange,
   handleStatusChange,
   openDetail,
+  quickRowEntryButtons,
   visibleRowActions,
   handleMutated
 });

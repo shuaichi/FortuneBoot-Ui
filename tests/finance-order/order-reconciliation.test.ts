@@ -42,6 +42,7 @@ function mountComponent() {
       stubs: {
         "el-alert": true,
         "el-button": true,
+        "el-tag": true,
         "el-table": true,
         "el-table-column": true,
         "el-pagination": true
@@ -78,7 +79,7 @@ describe("finance order reconciliation", () => {
     expect(wrapper.emitted("mutated")).toBeUndefined();
   });
 
-  it("requires a second confirmation, submits expected version and reloads", async () => {
+  it("translates issue codes into plain Chinese in confirmation dialog, submits expected version and reloads", async () => {
     type ConfirmResult = Awaited<ReturnType<typeof ElMessageBox.confirm>>;
     const confirmResult = undefined as unknown as ConfirmResult;
 
@@ -92,10 +93,13 @@ describe("finance order reconciliation", () => {
     await flushPromises();
 
     expect(ElMessageBox.confirm).toHaveBeenCalledWith(
-      expect.stringContaining("LEGACY_LOAN_ISOLATED"),
-      "确认历史单据已核对？",
+      expect.stringContaining("历史借贷流水需核对账户余额影响"),
+      "确认单据已核对？",
       expect.anything()
     );
+    const promptMsg = vi.mocked(ElMessageBox.confirm).mock
+      .calls[0][0] as string;
+    expect(promptMsg).not.toContain("LEGACY_LOAN_ISOLATED");
     expect(confirmFinanceOrderReconciliationV2).toHaveBeenCalledWith(2, 10, {
       requestId: expect.any(String),
       expectedVersion: 7

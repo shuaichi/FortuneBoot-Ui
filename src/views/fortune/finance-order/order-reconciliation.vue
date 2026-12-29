@@ -1,14 +1,44 @@
 <template>
   <div class="order-reconciliation">
-    <div class="reconciliation-toolbar">
+    <div v-if="orderDetail" class="progress-summary-card">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="font-semibold">当前单据核对与结清状态：</span>
+          <el-tag
+            size="small"
+            :type="
+              orderDetail.reconciliationStatus === 'REVIEW_REQUIRED'
+                ? 'warning'
+                : 'success'
+            "
+          >
+            {{
+              orderDetail.reconciliationStatus === "REVIEW_REQUIRED"
+                ? "待核对"
+                : "已核对"
+            }}
+          </el-tag>
+        </div>
+        <span class="text-xs text-[var(--el-text-color-secondary)]">
+          当前结清完成度 {{ settlementPercent ?? 0 }}%
+        </span>
+      </div>
+    </div>
+
+    <div
+      class="reconciliation-toolbar flex flex-wrap items-center justify-between gap-3"
+    >
       <el-alert
-        title="异常单据与孤立流水只读，未计入上方已核对汇总"
+        title="以下为当前账本待人工确认的历史迁移单据或孤立流水，确认核对后将自动纳入账本单据统计"
         type="warning"
         :closable="false"
         show-icon
       />
-      <el-button size="small" @click="exportReport">导出核对报告</el-button>
+      <el-button size="small" class="!ml-0" @click="exportReport">
+        导出核对清单
+      </el-button>
     </div>
+
     <el-table
       v-loading="loading"
       :data="rows"
@@ -16,40 +46,63 @@
       size="small"
       show-overflow-tooltip
     >
-      <el-table-column label="单据ID" prop="orderId" width="100">
+      <el-table-column label="单据编号" prop="orderId" width="96">
         <template #default="{ row }">{{ row.orderId ?? "-" }}</template>
       </el-table-column>
-      <el-table-column label="流水ID" prop="billId" width="100">
+      <el-table-column label="流水编号" prop="billId" width="96">
         <template #default="{ row }">{{ row.billId ?? "-" }}</template>
       </el-table-column>
-      <el-table-column label="异常代码" min-width="160">
+      <el-table-column label="待核对事项" min-width="200">
         <template #default="{ row }">
-          {{ (row.issueCodes || []).join(", ") || "-" }}
+          <div
+            v-if="row.issueCodes && row.issueCodes.length > 0"
+            class="flex flex-wrap items-center gap-1"
+          >
+            <el-tag
+              v-for="code in row.issueCodes"
+              :key="code"
+              size="small"
+              type="warning"
+              effect="plain"
+            >
+              {{ formatIssueCode(code) }}
+            </el-tag>
+          </div>
+          <span v-else>-</span>
         </template>
       </el-table-column>
-      <el-table-column label="原状态" prop="originalStatus" width="90" />
-      <el-table-column label="原支出" width="110">
+      <el-table-column label="历史状态" width="96">
+        <template #default="{ row }">
+          {{ formatStatus(row.originalStatus) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="历史流出" width="110" align="right">
         <template #default="{ row }">
           {{ formatAmount(row.originalOutAmount) }}
         </template>
       </el-table-column>
-      <el-table-column label="原收入" width="110">
+      <el-table-column label="历史流入" width="110" align="right">
         <template #default="{ row }">
           {{ formatAmount(row.originalInAmount) }}
         </template>
       </el-table-column>
-      <el-table-column label="候选待结清" width="110">
+      <el-table-column label="测算待结清" width="115" align="right">
         <template #default="{ row }">
           {{ formatAmount(row.candidatePendingAmount) }}
         </template>
       </el-table-column>
-      <el-table-column label="说明" prop="note" min-width="220" />
+      <el-table-column label="核对说明" min-width="210">
+        <template #default="{ row }">
+          {{ formatNote(row.note) }}
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="120" fixed="right">
         <template #default="{ row }">
           <el-button
             v-if="canConfirm(row)"
             size="small"
             type="primary"
+            class="!ml-0"
             :loading="confirming"
             @click.stop="handleConfirm(row)"
           >
@@ -77,14 +130,23 @@ import { ElMessageBox } from "element-plus";
 import {
   confirmFinanceOrderReconciliationV2,
   getFinanceOrderReconciliationV2,
+  type FinanceOrderDetailVo,
   type FinanceOrderReconciliationVo,
   type OrderIdLike
 } from "@/api/fortune/finance-order-v2";
 import { message } from "@/utils/message";
+import {
+  ORDER_STATUS_LABELS,
+  sanitizeRawEnumLeak,
+  translateReconciliationIssue
+} from "./utils/order-contract";
 import { formatOrderAmountText } from "./utils/order-money";
 
 const props = defineProps<{
   bookId: OrderIdLike;
+  focusOrderId?: OrderIdLike;
+  orderDetail?: FinanceOrderDetailVo | null;
+  settlementPercent?: number;
 }>();
 
 const emits = defineEmits<{
@@ -105,6 +167,19 @@ function formatAmount(value: string | null | undefined) {
   return formatOrderAmountText(value, { emptyText: "-" });
 }
 
+function formatIssueCode(code: string) {
+  return translateReconciliationIssue(code);
+}
+
+function formatStatus(status?: number | null) {
+  if (status == null) return "-";
+  return ORDER_STATUS_LABELS[status] ?? `状态(${status})`;
+}
+
+function formatNote(note?: string | null) {
+  return sanitizeRawEnumLeak(note, "-");
+}
+
 async function loadReconciliation() {
   const seq = ++requestSeq.value;
   loading.value = true;
@@ -118,7 +193,7 @@ async function loadReconciliation() {
     pagination.total = page.total ?? 0;
   } catch (e) {
     if (seq === requestSeq.value) {
-      message((e as Error)?.message || "核对报告查询失败", { type: "error" });
+      message((e as Error)?.message || "核对记录查询失败", { type: "error" });
     }
   } finally {
     if (seq === requestSeq.value) loading.value = false;
@@ -145,12 +220,14 @@ function createRequestId(): string {
 async function handleConfirm(row: FinanceOrderReconciliationVo) {
   if (!canConfirm(row)) return;
   const orderId = row.orderId as OrderIdLike;
-  const issueText = (row.issueCodes ?? []).join("、") || "无";
-  const text = `确认已核对单据 #${orderId}？异常代码：${issueText}。确认后该单据将计入汇总，此操作会记录审计。`;
+  const issueText =
+    (row.issueCodes ?? []).map(code => formatIssueCode(code)).join("、") ||
+    "无";
+  const text = `确认单据 #${orderId} 已完成人工核对？待核对事项：${issueText}。确认后该单据将恢复正常记账并计入统计。`;
   try {
-    await ElMessageBox.confirm(text, "确认历史单据已核对？", {
+    await ElMessageBox.confirm(text, "确认单据已核对？", {
       type: "warning",
-      confirmButtonText: "确定",
+      confirmButtonText: "确认无误",
       cancelButtonText: "取消"
     });
   } catch {
@@ -164,11 +241,11 @@ async function handleConfirm(row: FinanceOrderReconciliationVo) {
       requestId: createRequestId(),
       expectedVersion: row.version as OrderIdLike
     });
-    message("历史单据已确认核对", { type: "success" });
+    message("单据已确认核对", { type: "success" });
     emits("mutated", { bookId: props.bookId, orderId });
     await loadReconciliation();
   } catch (e) {
-    message((e as Error)?.message || "历史单据确认失败", { type: "error" });
+    message((e as Error)?.message || "单据核对确认失败", { type: "error" });
   } finally {
     confirming.value = false;
   }
@@ -177,27 +254,27 @@ async function handleConfirm(row: FinanceOrderReconciliationVo) {
 function exportReport() {
   const headers = [
     "生成时间",
-    "bookId",
-    "orderId",
-    "billId",
-    "issueCodes",
-    "originalStatus",
-    "originalOutAmount",
-    "originalInAmount",
-    "candidatePendingAmount",
-    "note"
+    "账本ID",
+    "单据编号",
+    "流水编号",
+    "待核对事项",
+    "历史状态",
+    "历史流出",
+    "历史流入",
+    "测算待结清",
+    "核对说明"
   ];
   const csvRows = rows.value.map(row => [
     new Date().toISOString(),
     props.bookId,
     row.orderId ?? "",
     row.billId ?? "",
-    (row.issueCodes ?? []).join("|"),
-    row.originalStatus ?? "",
+    (row.issueCodes ?? []).map(code => formatIssueCode(code)).join(" | "),
+    formatStatus(row.originalStatus),
     row.originalOutAmount ?? "",
     row.originalInAmount ?? "",
     row.candidatePendingAmount ?? "",
-    row.note ?? ""
+    formatNote(row.note)
   ]);
   const csv = [headers, ...csvRows]
     .map(cols =>
@@ -222,6 +299,15 @@ watch(
 );
 
 onMounted(loadReconciliation);
+
+defineExpose({
+  rows,
+  loading,
+  confirming,
+  handleConfirm,
+  formatIssueCode,
+  loadReconciliation
+});
 </script>
 
 <style scoped lang="scss">
@@ -231,12 +317,14 @@ onMounted(loadReconciliation);
   gap: 12px;
 }
 
-.reconciliation-toolbar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
+.progress-summary-card {
+  padding: 10px 14px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
 
+.reconciliation-toolbar {
   .el-alert {
     flex: 1;
   }

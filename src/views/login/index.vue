@@ -66,7 +66,7 @@ const isRememberMe = ref(false);
 const ruleFormRef = ref<FormInstance>();
 // 判断登录页面显示哪个组件（0：登录（默认）、1：手机登录、2：二维码登录、3：注册、4：忘记密码）
 const currentPage = ref(0);
-const appVersion = computed(() => getPlatformConfig()?.Version || "1.9.1");
+const appVersion = computed(() => getPlatformConfig()?.Version || "1.9.2");
 const apiVersion = ref<string>(null);
 const icp = ref<string>(null);
 

@@ -16,7 +16,8 @@ vi.mock("@/api/fortune/group", () => ({
         groupId: 1,
         groupName: "默认分组",
         defaultBookId: 2,
-        defaultCurrency: "CNY"
+        defaultCurrency: "CNY",
+        roleType: 1
       }
     ]
   })),
@@ -67,7 +68,7 @@ function detail(
   return {
     orderId: 10,
     bookId: 2,
-    title: "张三 · 借款",
+    title: "张三 · 债权单",
     type: 2,
     typeDesc: "债权单",
     status: 200,
@@ -101,7 +102,7 @@ async function mountPage() {
   return mount(FinanceOrderPage, {
     global: {
       stubs: {
-        "el-card": true,
+        "el-card": { template: "<div><slot /></div>" },
         "el-form": true,
         "el-form-item": true,
         "el-select": true,
@@ -111,7 +112,7 @@ async function mountPage() {
         "el-radio-group": true,
         "el-radio-button": true,
         "el-button": true,
-        "el-tag": true,
+        "el-tag": { template: "<span><slot /></span>" },
         "el-dropdown": true,
         "el-dropdown-menu": true,
         "el-dropdown-item": true,
@@ -138,13 +139,13 @@ beforeEach(() => {
 });
 
 describe("finance order workbench page", () => {
-  it("loads V2 summary and defaults to loan-out/ongoing with real pagination size", async () => {
+  it("loads V2 summary with 3 unified order cards and defaults to all orders (type: undefined) + ongoing", async () => {
     const wrapper = await mountPage();
     await flushPromises();
 
     expect(getFinanceOrderPageV2).toHaveBeenCalledWith({
       bookId: 2,
-      type: 2,
+      type: undefined,
       status: 200,
       keyword: "",
       overdueOnly: false,
@@ -153,26 +154,30 @@ describe("finance order workbench page", () => {
     });
     expect(getFinanceOrderSummaryV2).toHaveBeenCalledWith(2);
     const vm = wrapper.vm as any;
+    expect(vm.activeTypeTab).toBe(0);
     expect(vm.pagination.total).toBe(22);
     expect(vm.pagination.pageSize).toBe(20);
     expect(vm.summary.receivableAmount).toBe("300.00");
+    expect(wrapper.text()).toContain("报销单");
+    expect(wrapper.text()).toContain("债权单");
+    expect(wrapper.text()).toContain("债务单");
   });
 
-  it("switches all three order tabs and resets pagination", async () => {
+  it("switches all four filter tabs (全部单据 / 报销单 / 债权单 / 债务单) and resets pagination", async () => {
     const wrapper = await mountPage();
     await flushPromises();
     vi.mocked(getFinanceOrderPageV2).mockClear();
     const vm = wrapper.vm as any;
     vm.pagination.currentPage = 2;
 
-    for (const type of [1, 2, 3]) {
+    for (const type of [1, 2, 3, 0] as const) {
       await vm.handleTypeChange(type);
       await flushPromises();
-      expect(vm.searchForm.type).toBe(type);
+      expect(vm.searchForm.type).toBe(type === 0 ? undefined : type);
       expect(vm.pagination.currentPage).toBe(1);
     }
     const calls = vi.mocked(getFinanceOrderPageV2).mock.calls;
-    expect(calls.map(call => call[0].type)).toEqual([1, 2, 3]);
+    expect(calls.map(call => call[0].type)).toEqual([1, 2, 3, undefined]);
   });
 
   it("opens the detail drawer from the clickable title", async () => {
@@ -185,10 +190,42 @@ describe("finance order workbench page", () => {
     expect(vm.selectedOrder.orderId).toBe(10);
   });
 
-  it("shows only view, legal primary action and more for normal and visitor rows", async () => {
+  it("provides semantic bidirectional quick-entry buttons per order type and hides them for visitor rows", async () => {
     const wrapper = await mountPage();
     await flushPromises();
     const vm = wrapper.vm as any;
+
+    expect(
+      vm.quickRowEntryButtons(
+        detail({
+          type: 1,
+          typeDesc: "报销单",
+          allowedEntryActions: ["ADVANCE", "REIMBURSE"]
+        })
+      )
+    ).toEqual([
+      { action: "ADVANCE", label: "+ 记垫付支出" },
+      { action: "REIMBURSE", label: "+ 记报销回款" }
+    ]);
+
+    expect(vm.quickRowEntryButtons(detail())).toEqual([
+      { action: "LOAN_OUT", label: "+ 记借出本金" },
+      { action: "LOAN_RECOVER", label: "+ 记收回本金" }
+    ]);
+
+    expect(
+      vm.quickRowEntryButtons(
+        detail({
+          type: 3,
+          typeDesc: "债务单",
+          allowedEntryActions: ["LOAN_IN", "LOAN_REPAY"]
+        })
+      )
+    ).toEqual([
+      { action: "LOAN_IN", label: "+ 记借入本金" },
+      { action: "LOAN_REPAY", label: "+ 记归还本金" }
+    ]);
+
     expect(vm.visibleRowActions(detail())).toEqual([
       "VIEW",
       "LOAN_RECOVER",

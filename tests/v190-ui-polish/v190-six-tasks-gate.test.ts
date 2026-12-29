@@ -295,10 +295,10 @@ describe("FortuneBoot v1.9.1 跨端 6 项生产级修复、版本对齐与增强
       const serverCfgJson = JSON.parse(
         readFileSync(resolve(rootDir, "public/serverConfig.json"), "utf-8")
       );
-      expect(pkgJson.version).toBe("1.9.1");
-      expect(serverCfgJson.Version).toBe("1.9.1");
+      expect(pkgJson.version).toBe("1.9.2");
+      expect(serverCfgJson.Version).toBe("1.9.2");
       expect(loginVue).toContain("version: {{ appVersion }}");
-      expect(loginVue).toContain('"1.9.1"');
+      expect(loginVue).toContain('"1.9.2"');
     });
   });
 

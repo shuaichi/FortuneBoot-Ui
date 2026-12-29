@@ -1,11 +1,11 @@
 <div align="center">
 
-# 🌟 FortuneBoot-Ui（好记 Web 工作台）v1.9.1
+# 🌟 FortuneBoot-Ui（好记 Web 工作台）v1.9.2
 
 **基于 Vue 3.5 + Vite 8 + Tailwind CSS 4 构建的现代化高精度个人与家庭财务管理前端工程**
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v1.9.1-16a34a.svg" alt="Release v1.9.1">
+  <img src="https://img.shields.io/badge/Release-v1.9.2-16a34a.svg" alt="Release v1.9.2">
   <img src="https://img.shields.io/badge/Vue-3.5%2B-42b883.svg" alt="Vue 3.5+">
   <img src="https://img.shields.io/badge/Vite-8.0%2B-646CFF.svg" alt="Vite 8.0+">
   <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6.svg" alt="TypeScript 6.0">
@@ -32,7 +32,7 @@
 
 ---
 
-## ✨ v1.9.1 前端核心亮点
+## ✨ v1.9.2 前端核心亮点
 
 - ⚡ **次世代极速工具链**：全面驱动于 **Vite 8.0** 与 **Vue 3.5**，兼顾毫秒级 HMR 热更新与生产包分包按需加载（Gzip 核心包体轻巧高效）。
 - 🧮 **金融级十进制精度与多币种感知**：全链路通过 `Decimal.js` 封装高精度加减乘除与分摊校验，彻底杜绝 JS 浮点数精度漂移；动态适配 ISO-4217 全球币种符号格式化，并严格遵循仅 `CNY` 展示人民币大写金额（`壹贰叁...`）的金融规范。
@@ -109,7 +109,7 @@ FortuneBoot-Ui
 ├── tests/                        # Vitest 自动化契约与组件测试套件（deposit / finance-order / goods-keeper / compat）
 ├── .env.development              # 开发环境配置
 ├── .env.production               # 生产环境配置
-├── package.json                  # 依赖声明与工程脚本（v1.9.1）
+├── package.json                  # 依赖声明与工程脚本（v1.9.2）
 └── vite.config.ts                # Vite 8 构建、路径别名与开发反向代理配置
 ```
 
