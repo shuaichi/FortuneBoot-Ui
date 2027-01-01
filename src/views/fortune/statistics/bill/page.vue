@@ -23,14 +23,14 @@
           <el-radio-group
             v-model="billType"
             size="small"
-            @change="loadDimension"
+            @change="handleBillTypeSwitch"
           >
             <el-radio-button :value="1">支出</el-radio-button>
             <el-radio-button :value="2">收入</el-radio-button>
           </el-radio-group>
         </div>
       </template>
-      <el-tabs v-model="activeDimension" @tab-change="loadDimension">
+      <el-tabs v-model="activeDimension" @tab-change="handleDimensionTabChange">
         <el-tab-pane label="分类" name="category" />
         <el-tab-pane label="标签" name="tag" />
         <el-tab-pane label="交易对象" name="payee" />
@@ -41,7 +41,7 @@
       <div class="dimension-chart">
         <bar
           v-if="activeDimension === 'member'"
-          :data="dimensionData"
+          :data="resolvedDimensionData"
           :loading="dimensionLoading"
           :error="dimensionError"
           :title="dimensionTitle"
@@ -51,14 +51,74 @@
         />
         <pie
           v-else
-          :data="dimensionData"
+          :data="resolvedDimensionData"
           :loading="dimensionLoading"
           :error="dimensionError"
           :title="dimensionTitle"
           :currency="currentCurrency"
           :semantic="billType === 1 ? 'expense' : 'income'"
           @refresh="loadDimension"
-        />
+          @drilldown="handlePieDrilldown"
+        >
+          <template v-if="isHierarchicalDimension" #sub-header>
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--el-fill-color-light)] px-3 py-2 text-xs"
+            >
+              <div
+                class="flex items-center flex-wrap gap-1 text-sm"
+                aria-label="分级下钻面包屑"
+              >
+                <template v-if="hierarchyMode === 'drilldown'">
+                  <template
+                    v-for="(crumb, idx) in hierarchyView.breadcrumbs"
+                    :key="`${crumb.id ?? 'root'}-${idx}`"
+                  >
+                    <span
+                      v-if="idx > 0"
+                      class="text-[var(--el-text-color-placeholder)] mx-0.5 select-none"
+                    >
+                      /
+                    </span>
+                    <button
+                      type="button"
+                      class="px-1.5 py-0.5 rounded transition-colors"
+                      :class="
+                        idx < hierarchyView.breadcrumbs.length - 1
+                          ? 'text-[var(--el-color-primary)] hover:bg-[var(--el-color-primary-light-9)] cursor-pointer font-medium'
+                          : 'text-[var(--el-text-color-primary)] font-semibold cursor-default'
+                      "
+                      @click="handleBreadcrumbRollback(idx)"
+                    >
+                      {{ crumb.name }}
+                    </button>
+                  </template>
+                  <span
+                    class="ml-2 text-xs text-[var(--el-text-color-secondary)] hidden sm:inline"
+                  >
+                    （点击含子项的扇区或排行行可逐级下钻）
+                  </span>
+                </template>
+                <span
+                  v-else
+                  class="text-xs text-[var(--el-text-color-secondary)]"
+                >
+                  当前按末级入账节点平铺展示全部{{
+                    activeDimension === "category" ? "分类" : "标签"
+                  }}净额
+                </span>
+              </div>
+
+              <el-radio-group
+                v-model="hierarchyMode"
+                size="small"
+                @change="handleHierarchyModeChange"
+              >
+                <el-radio-button value="drilldown">分级下钻</el-radio-button>
+                <el-radio-button value="flat">末级平铺</el-radio-button>
+              </el-radio-group>
+            </div>
+          </template>
+        </pie>
       </div>
     </el-card>
 
@@ -222,15 +282,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { message } from "@/utils/message";
 import StatisticsSearchForm from "../base/statisticsSearchForm.vue";
 import CompareChart from "../base/compareChart.vue";
 import CalendarHeatmap from "../base/calendarHeatmap.vue";
 import IncomeExpenseCalendar from "../base/incomeExpenseCalendar.vue";
-import Pie from "@/views/fortune/report/base/pie.vue";
+import Pie, { type ChartPieItem } from "@/views/fortune/report/base/pie.vue";
 import Bar from "@/views/fortune/report/base/bar.vue";
+import {
+  buildHierarchyDrilldownView,
+  type HierarchyViewMode
+} from "@/views/fortune/report/utils/hierarchy-drilldown";
 import { useStatisticsSearch } from "../base/useStatisticsSearch";
+import {
+  type CategoryVo,
+  getCategoryListApi
+} from "@/api/fortune/category";
+import { getTagListApi, type TagVo } from "@/api/fortune/tag";
 import {
   type BarVo,
   type BillCompareVo,
@@ -259,6 +328,14 @@ const dimensionData = ref<Array<BarVo>>([]);
 const dimensionLoading = ref<boolean>(false);
 const dimensionError = ref<boolean>(false);
 let dimensionRequestId = 0;
+
+// 报表中心分类/标签默认一级根节点汇总 + 逐级下钻状态
+const hierarchyMode = ref<HierarchyViewMode>("drilldown");
+const drillPathIds = ref<number[]>([]);
+const fullCategoryTree = ref<CategoryVo[]>([]);
+const fullTagTree = ref<TagVo[]>([]);
+let hierarchyTreeBookId: number | null = null;
+
 const compareData = ref<Array<BillCompareVo>>([]);
 const compareLoading = ref<boolean>(false);
 const compareError = ref<boolean>(false);
@@ -296,6 +373,10 @@ const dimensionLabelMap: Record<string, string> = {
   billType: "类型"
 };
 
+const isHierarchicalDimension = computed(
+  () => activeDimension.value === "category" || activeDimension.value === "tag"
+);
+
 const dimensionTitle = computed(() => {
   const typeLabel = billType.value === 1 ? "支出" : "收入";
   return `${typeLabel}${dimensionLabelMap[activeDimension.value]}统计`;
@@ -324,6 +405,115 @@ const {
   syncTradeTimeRange
 } = useStatisticsSearch(onSearch);
 
+const hierarchyView = computed(() => {
+  if (activeDimension.value === "category") {
+    const treeSource =
+      fullCategoryTree.value.length > 0
+        ? fullCategoryTree.value
+        : categoryOptions.value;
+    return buildHierarchyDrilldownView({
+      rawItems: dimensionData.value,
+      treeNodes: treeSource,
+      idKey: "categoryId",
+      nameKey: "categoryName",
+      mode: hierarchyMode.value,
+      drillPathIds: drillPathIds.value,
+      rootLabel: "全部一级"
+    });
+  }
+  if (activeDimension.value === "tag") {
+    const treeSource =
+      fullTagTree.value.length > 0 ? fullTagTree.value : tagOptions.value;
+    return buildHierarchyDrilldownView({
+      rawItems: dimensionData.value,
+      treeNodes: treeSource,
+      idKey: "tagId",
+      nameKey: "tagName",
+      mode: hierarchyMode.value,
+      drillPathIds: drillPathIds.value,
+      rootLabel: "全部一级"
+    });
+  }
+  return {
+    items: [],
+    breadcrumbs: [{ id: null, name: "全部一级" }],
+    activePathIds: [],
+    totalNetAmount: 0,
+    positiveDenominator: 0
+  };
+});
+
+const resolvedDimensionData = computed<ChartPieItem[]>(() => {
+  if (isHierarchicalDimension.value) {
+    return hierarchyView.value.items;
+  }
+  return dimensionData.value;
+});
+
+watch(
+  () => searchForm.bookId,
+  () => {
+    drillPathIds.value = [];
+    hierarchyTreeBookId = null;
+    fullCategoryTree.value = [];
+    fullTagTree.value = [];
+  }
+);
+
+async function ensureFullHierarchyTrees(bookId?: number) {
+  if (!bookId || hierarchyTreeBookId === bookId) return;
+  try {
+    const [catRes, tagRes] = await Promise.all([
+      getCategoryListApi({ bookId, recycleBin: false }).catch(() => ({
+        data: []
+      })),
+      getTagListApi({ bookId, recycleBin: false }).catch(() => ({ data: [] }))
+    ]);
+    fullCategoryTree.value = Array.isArray(catRes?.data) ? catRes.data : [];
+    fullTagTree.value = Array.isArray(tagRes?.data) ? tagRes.data : [];
+    hierarchyTreeBookId = bookId;
+  } catch {
+    fullCategoryTree.value = [];
+    fullTagTree.value = [];
+  }
+}
+
+function handlePieDrilldown(item: ChartPieItem) {
+  if (
+    !isHierarchicalDimension.value ||
+    hierarchyMode.value !== "drilldown" ||
+    !item.drillable ||
+    item.id == null
+  ) {
+    return;
+  }
+  drillPathIds.value = [...hierarchyView.value.activePathIds, Number(item.id)];
+}
+
+function handleBreadcrumbRollback(crumbIndex: number) {
+  if (crumbIndex <= 0) {
+    drillPathIds.value = [];
+    return;
+  }
+  drillPathIds.value = hierarchyView.value.activePathIds.slice(0, crumbIndex);
+}
+
+function handleHierarchyModeChange(mode: HierarchyViewMode) {
+  if (mode === "flat") {
+    drillPathIds.value = [];
+  }
+}
+
+function handleBillTypeSwitch() {
+  drillPathIds.value = [];
+  loadDimension();
+}
+
+function handleDimensionTabChange() {
+  drillPathIds.value = [];
+  loadDimension();
+}
+
 function resetDimensionState() {
   dimensionData.value = [];
   dimensionLoading.value = false;
@@ -345,6 +535,9 @@ async function loadDimension() {
   dimensionError.value = false;
 
   try {
+    if (dimension === "category" || dimension === "tag") {
+      await ensureFullHierarchyTrees(searchForm.bookId);
+    }
     let data: BarVo[] = [];
     switch (dimension) {
       case "category":
@@ -370,6 +563,7 @@ async function loadDimension() {
         break;
       case "account":
         data = ((await getAccountInclude(params)).data || []).map(item => ({
+          id: item.accountId,
           name: item.accountName,
           value: item.amount,
           percent: item.percent
@@ -568,6 +762,7 @@ async function loadIncomeExpenseCalendar() {
 }
 
 async function onSearch() {
+  drillPathIds.value = [];
   syncTradeTimeRange();
   await Promise.all([
     loadDimension(),
@@ -647,8 +842,8 @@ onMounted(() => {
 
 /* 维度区主图：舒展展示，对齐旧报表沉浸感但不占满整屏 */
 .dimension-chart {
-  height: 60vh;
-  min-height: 420px;
+  height: 62vh;
+  min-height: 460px;
 
   :deep(.chart-container) {
     height: 100%;

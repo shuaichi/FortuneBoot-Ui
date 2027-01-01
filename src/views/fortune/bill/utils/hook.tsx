@@ -25,8 +25,13 @@ import { ACCOUNT_FALLBACK_ICON } from "@/utils/accountIcon";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import {
   BILL_TYPE_OPTIONS,
+  BILL_TYPE_REFUND,
   getCashDirection
 } from "@/views/fortune/finance-order/utils/order-contract";
+import {
+  REFUND_STATUS_META,
+  resolveRefundMetrics
+} from "./refund-contract";
 
 // 名称前渲染图标（无自定义图标时回退默认图标）
 const renderNameWithIcon = (
@@ -170,7 +175,11 @@ function formatExtrasTip(params: {
   return parts.join(" ");
 }
 
-export function useHook() {
+export interface UseBillHookOptions {
+  onOpenDetail?: (row: BillVo, jumpToOrigin?: boolean) => void;
+}
+
+export function useHook(options?: UseBillHookOptions) {
   const { tagStyle } = usePublicHooks();
   const loading = ref(false);
   const dataList = ref<BillVo[]>([]);
@@ -211,7 +220,7 @@ export function useHook() {
     {
       label: "标题",
       prop: "title",
-      minWidth: 205,
+      minWidth: 235,
       align: "left",
       headerAlign: "center",
       showOverflowTooltip: false,
@@ -220,9 +229,22 @@ export function useHook() {
           row.depositBillRole,
           row.depositId
         );
+        const refundMetrics =
+          row.billType === 1 ? resolveRefundMetrics(row) : null;
+        const showRefundBadge =
+          refundMetrics != null &&
+          (refundMetrics.status === "PARTIAL" ||
+            refundMetrics.status === "FULL");
+        const isRefundBill =
+          row.billType === BILL_TYPE_REFUND && row.refundOfBillId != null;
+
         return (
           <div class="flex items-center gap-1.5 whitespace-nowrap">
-            <span class="min-w-0 truncate" title={row.title}>
+            <span
+              class="min-w-0 truncate cursor-pointer hover:text-[var(--el-color-primary)] transition-colors"
+              title={row.title}
+              onClick={() => options?.onOpenDetail?.(row, false)}
+            >
               {row.title || "-"}
             </span>
             {perm.isDepositBill ? (
@@ -235,6 +257,30 @@ export function useHook() {
                 {perm.roleLabel}
               </el-tag>
             ) : null}
+            {showRefundBadge && refundMetrics ? (
+              <el-tag
+                size="small"
+                type={REFUND_STATUS_META[refundMetrics.status].tagType}
+                effect="plain"
+                class="shrink-0 cursor-pointer"
+                title="点击查看关联退款明细"
+                onClick={() => options?.onOpenDetail?.(row, false)}
+              >
+                {REFUND_STATUS_META[refundMetrics.status].label}
+              </el-tag>
+            ) : null}
+            {isRefundBill ? (
+              <el-tag
+                size="small"
+                type="info"
+                effect="plain"
+                class="shrink-0 cursor-pointer hover:border-[var(--el-color-primary)]"
+                title={`点击查看原支出单：${row.refundOfBillTitle || "#" + row.refundOfBillId}`}
+                onClick={() => options?.onOpenDetail?.(row, true)}
+              >
+                查看原单
+              </el-tag>
+            ) : null}
           </div>
         );
       }
@@ -242,9 +288,16 @@ export function useHook() {
     {
       label: "类型",
       prop: "billType",
-      width: 76,
+      width: 82,
       cellRenderer: ({ row }) => {
         const type = billTypeOptions.find(t => t.value === row.billType);
+        if (row.billType === BILL_TYPE_REFUND) {
+          return (
+            <el-tag size="small" type="success" effect="plain">
+              {type?.label ?? "退款"}
+            </el-tag>
+          );
+        }
         return (
           <span
             class="font-medium"
@@ -282,6 +335,10 @@ export function useHook() {
           sums
         });
         const extrasTip = formatExtrasTip({ amount, currencyCode, sums });
+        const refundTip =
+          billType === 1 && toNum(row.refundedAmount) > 0
+            ? `已退 ${withSymbol(getCurrencySymbol(currencyCode), currencyCode, row.refundedAmount)}`
+            : "";
         return (
           <div class="leading-snug">
             <div
@@ -290,6 +347,14 @@ export function useHook() {
             >
               {mainText}
             </div>
+            {refundTip ? (
+              <div
+                class="text-[11px] leading-tight text-[var(--el-text-color-secondary)] truncate"
+                title={refundTip}
+              >
+                ({refundTip})
+              </div>
+            ) : null}
             {extrasTip ? (
               <div
                 class="text-[11px] leading-tight text-[var(--el-text-color-secondary)] truncate"
@@ -446,7 +511,7 @@ export function useHook() {
       label: "操作",
       slot: "operation",
       fixed: "right",
-      width: 148,
+      width: 192,
       showOverflowTooltip: false
     }
   ];

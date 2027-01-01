@@ -18,6 +18,14 @@
       class="mb-4"
       :title="`当前为存单派生流水（${depositPerm.roleLabel}），账本、类型、入账账户及确认/统计状态受存单子账本保护已锁定；可调整正数金额、分类、交易对象、时间、备注与附件。`"
     />
+    <el-alert
+      v-else-if="isRefundBillEdit"
+      type="success"
+      show-icon
+      :closable="false"
+      class="mb-4"
+      :title="`当前为关联原支出单【${props.row?.refundOfBillTitle || '#' + props.row?.refundOfBillId}】的红字退款单，修改金额、退回账户或状态时将实时重新校验原单可退上限并对称同步账户余额。`"
+    />
     <el-form ref="formRef" :model="formData" label-width="120px" :rules="rules">
       <el-row :gutter="30">
         <re-col :value="12">
@@ -110,7 +118,13 @@
         <re-col v-if="showAccountField" :value="12">
           <el-form-item
             prop="accountId"
-            :label="formData.billType === 3 ? '转出账户' : '账户'"
+            :label="
+              formData.billType === 3
+                ? '转出账户'
+                : formData.billType === BILL_TYPE_REFUND
+                  ? '退回账户'
+                  : '账户'
+            "
             :required="accountRequired"
           >
             <el-select
@@ -154,7 +168,9 @@
               <el-input-number
                 v-model="item.amount"
                 :precision="2"
-                :min="isDepositDerivedBill ? 0.01 : undefined"
+                :min="
+                  isDepositDerivedBill || isRefundBillEdit ? 0.01 : undefined
+                "
                 :disabled="isDepositDerivedBill && !depositPerm.allowEditAmount"
                 :controls="false"
                 style="width: 100%"
@@ -665,6 +681,7 @@ import {
 } from "@/views/fortune/finance-order/utils/order-entry-adapter";
 import {
   BILL_TYPE_OPTIONS,
+  BILL_TYPE_REFUND,
   getCashDirection,
   isMinimalPrincipalBillType,
   isOrderLinkedBillType,
@@ -745,7 +762,22 @@ type OrderOptionVo = Pick<
   | "reconciliationStatus"
 >;
 
-const billTypeOptions = BILL_TYPE_OPTIONS.filter(item => item.value !== 4);
+const isRefundBillEdit = computed(
+  () =>
+    props.type === "edit" &&
+    (props.row?.billType === BILL_TYPE_REFUND ||
+      formData.billType === BILL_TYPE_REFUND)
+);
+
+const billTypeOptions = computed(() =>
+  BILL_TYPE_OPTIONS.filter(item => {
+    if (item.value === 4) return false;
+    if (item.value === BILL_TYPE_REFUND) {
+      return isRefundBillEdit.value;
+    }
+    return true;
+  })
+);
 
 const formData = reactive<BillFormData>({
   billType: 1,
@@ -902,6 +934,7 @@ const showCategoryFields = computed(
 const showExtraFields = computed(
   () =>
     showCategoryFields.value &&
+    formData.billType !== BILL_TYPE_REFUND &&
     !isLinkedEntry.value &&
     !isDepositDerivedBill.value
 );
@@ -997,6 +1030,13 @@ async function initAccountOptions() {
     accountOptions.value = accountsRes.data.filter(item => item.canTransferOut);
     toAccountOptions.value = accountsRes.data.filter(
       item => item.canTransferIn
+    );
+  } else if (formData.billType === BILL_TYPE_REFUND) {
+    accountOptions.value = accountsRes.data.filter(
+      item =>
+        item.canIncome ||
+        item.canTransferIn ||
+        sameId(item.accountId, formData.accountId)
     );
   } else if (direction === -1) {
     accountOptions.value = accountsRes.data.filter(item => item.canExpense);
@@ -1139,7 +1179,7 @@ async function handleCategoryPayeeTagRefresh() {
     return;
   }
   let billType = formData.billType;
-  if (formData.billType === 7) {
+  if (formData.billType === 7 || formData.billType === BILL_TYPE_REFUND) {
     billType = 1;
   } else if (formData.billType === 8) {
     billType = 2;
@@ -1622,7 +1662,9 @@ async function handleConfirm() {
       }
     }
 
-    if (!billTypeOptions.some(item => item.value === formData.billType)) {
+    if (
+      !billTypeOptions.value.some(item => item.value === formData.billType)
+    ) {
       message("不支持的交易类型，请核对后再提交", { type: "error" });
       return;
     }
@@ -1679,13 +1721,14 @@ async function handleConfirm() {
       formData.categoryAmountPair = [];
     }
 
-    const cleanedExtras = isDepositDerivedBill.value
-      ? []
-      : sanitizeExtrasForSubmit(
-          formData.extras ?? [],
-          formData.categoryAmountPair ?? [],
-          formData.billType
-        );
+    const cleanedExtras =
+      isDepositDerivedBill.value || isRefundBillEdit.value
+        ? []
+        : sanitizeExtrasForSubmit(
+            formData.extras ?? [],
+            formData.categoryAmountPair ?? [],
+            formData.billType
+          );
     let mutationResult:
       | Awaited<ReturnType<typeof addOrderEntryV2>>
       | Awaited<ReturnType<typeof modifyOrderEntryV2>>
@@ -1751,9 +1794,11 @@ async function handleConfirm() {
         ...formData,
         confirm: isDepositDerivedBill.value ? true : formData.confirm,
         include: isDepositDerivedBill.value ? true : formData.include,
-        goodsKeeperId: showGoodsKeeperField.value
+        goodsKeeperId: isRefundBillEdit.value
           ? (formData.goodsKeeperId ?? null)
-          : null,
+          : showGoodsKeeperField.value
+            ? (formData.goodsKeeperId ?? null)
+            : null,
         extras: cleanedExtras,
         amount:
           formData.billType === 3 && typeof formData.amount === "string"
@@ -1761,6 +1806,11 @@ async function handleConfirm() {
             : formData.amount,
         depositId: undefined,
         depositBillRole: undefined,
+        refundOfBillId: undefined,
+        refundOfBillTitle: undefined,
+        refundedAmount: undefined,
+        refundableRemainingAmount: undefined,
+        refundStatus: undefined,
         orderComponent: undefined,
         expectedVersion: undefined
       };
@@ -1810,6 +1860,7 @@ defineExpose({
   expectedVersion,
   lockOrderContext,
   isDepositDerivedBill,
+  isRefundBillEdit,
   depositPerm,
   showAccountField,
   showCategoryFields,

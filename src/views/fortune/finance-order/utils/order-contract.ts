@@ -379,7 +379,10 @@ export const SETTLE_BILL_TYPES: ReadonlyArray<number> = [
   ORDER_LINKED_BILL_TYPE.LOAN_REPAY
 ];
 
-/** 流水类型标签（含旧类型，列表/筛选/表单共用） */
+/** 关联原支出账单的退款类型枚举值（v1.9.3 红字冲销引擎） */
+export const BILL_TYPE_REFUND = 13;
+
+/** 流水类型标签（含旧类型与 v1.9.3 退款，列表/筛选/表单共用） */
 export const BILL_TYPE_LABELS: Readonly<Record<number, string>> = {
   1: "支出",
   2: "收入",
@@ -390,7 +393,8 @@ export const BILL_TYPE_LABELS: Readonly<Record<number, string>> = {
   9: "借出",
   10: "收回本金",
   11: "借入",
-  12: "归还本金"
+  12: "归还本金",
+  [BILL_TYPE_REFUND]: "退款"
 };
 
 /** 列表/筛选/表单共用的类型选项；不在列表中的未知类型不得回退为支出 */
@@ -417,7 +421,7 @@ export function isSettleBillType(billType?: number | null): boolean {
 }
 
 /**
- * 现金方向：-1 支出账户可用性（canExpense），+1 收入（canIncome）。
+ * 现金方向：-1 支出账户可用性（canExpense），+1 收入/退款回冲（canIncome）。
  * 转账/余额调整/非现金冲销返回 0。
  */
 export function getCashDirection(
@@ -435,6 +439,7 @@ export function getCashDirection(
   }
   if (
     billType === 2 ||
+    billType === BILL_TYPE_REFUND ||
     billType === ORDER_LINKED_BILL_TYPE.REIMBURSE ||
     billType === ORDER_LINKED_BILL_TYPE.LOAN_RECOVER ||
     billType === ORDER_LINKED_BILL_TYPE.LOAN_IN

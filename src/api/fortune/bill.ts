@@ -68,10 +68,30 @@ export interface ModifyBillCommand extends AddBillCommand {
   billId?: number;
 }
 
+export interface RefundBillCommand {
+  bookId: number;
+  refundOfBillId: number;
+  accountId?: number | null;
+  amount: number;
+  convertedAmount?: number | null;
+  tradeTime?: string;
+  title?: string;
+  categoryId?: number | null;
+  tagIds?: number[];
+  payeeId?: number | null;
+  confirm?: boolean;
+  include?: boolean;
+  remark?: string;
+  requestId?: string;
+}
+
+export type BillRefundStatus = "NONE" | "PARTIAL" | "FULL";
+
 export interface BillQuery extends BasePageQuery {
   groupId?: number;
   accountId?: number;
   bookId?: number;
+  billIds?: number[];
   goodsKeeperId?: number;
   depositId?: number;
   billType?: number;
@@ -119,6 +139,16 @@ export interface BillVo {
   goodsKeeperId?: number | null;
   /** 关联归物名称 */
   goodsKeeperName?: string;
+  /** 关联原支出账单 ID（billType=13 退款单专属） */
+  refundOfBillId?: number | null;
+  /** 关联原支出账单标题 */
+  refundOfBillTitle?: string | null;
+  /** 原支出账单累计有效已退原币金额 */
+  refundedAmount?: number | string | null;
+  /** 原支出账单剩余可退原币金额 = max(0, amount - refundedAmount) */
+  refundableRemainingAmount?: number | string | null;
+  /** 原支出账单退款状态：NONE=未退款 / PARTIAL=部分退款 / FULL=已全额退款 */
+  refundStatus?: BillRefundStatus | null;
   categoryAmountPair?: Array<{
     categoryId?: number;
     categoryName: string;
@@ -175,6 +205,21 @@ export const modifyBillApi = (data: Partial<FormData>) => {
       "Content-Type": "multipart/form-data" // 必须设置
     }
   });
+};
+
+// 发起关联原支出账单的退款（红字冲销）
+export const refundBillApi = (data: RefundBillCommand) => {
+  return http.request<ResponseData<number>>("post", "/fortune/bill/refund", {
+    data
+  });
+};
+
+// 查询原支出账单关联的全部有效退款单列表
+export const getBillRefundsApi = (bookId: number, billId: number) => {
+  return http.request<ResponseData<Array<BillVo>>>(
+    "get",
+    `/fortune/bill/${bookId}/${billId}/refunds`
+  );
 };
 
 // 删除账单

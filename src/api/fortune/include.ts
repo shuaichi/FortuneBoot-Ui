@@ -7,13 +7,16 @@ export interface BillStatisticsVo {
 }
 
 export interface PieVo {
+  id?: number | null;
   percent: number;
   name: string;
   value: number;
 }
 export interface BarVo {
+  id?: number | null;
   name: string;
   value: number;
+  percent?: number;
 }
 
 export interface LineVo {
